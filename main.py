@@ -1404,7 +1404,7 @@ def get_user_by_api_token(token):
     if not token:
         return None
     for email, udata in USERS_DATA.items():
-        if udata.get('api_token') == token and udata.get('api_enabled', False) and not udata.get('banned'):
+        if udata.get('api_token') == token and udata.get('api_enabled', False):
             return email, udata
     return None
 
@@ -4659,88 +4659,6 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
     </style>
 </head>
 <body>
-
-    <!-- BAN SCREEN -->
-    <style>
-        #banScreen { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; z-index: 9999999; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 24px; background: #000; color: #fafafa; font-family: 'Cairo', sans-serif; text-align: center; overflow-y: auto; }
-        #banScreen.active { display: flex; }
-        #banScreen .ban-ring { width: 104px; height: 104px; border-radius: 50%; border: 2px solid #fafafa; display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 6px #000, 0 0 0 7px #444; margin-bottom: 28px; }
-        #banScreen .ban-ring svg { width: 52px; height: 52px; stroke: #fafafa; fill: none; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
-        #banScreen h1 { font-size: 1.6rem; font-weight: 900; margin: 0 0 10px; letter-spacing: .02em; }
-        #banScreen p { color: #9a9a9a; font-size: .92rem; line-height: 1.9; max-width: 340px; margin: 0; }
-        #banScreen .ban-reason { margin-top: 18px; border: 1px dashed #555; border-radius: 14px; padding: 12px 16px; max-width: 340px; width: 100%; font-size: .85rem; color: #e5e5e5; }
-        #banScreen .ban-reason small { display: block; color: #8a8a8a; font-size: .7rem; letter-spacing: .12em; margin-bottom: 4px; }
-        #banScreen .ban-sep { width: 60px; height: 1px; background: #444; margin: 26px 0 18px; }
-        #banScreen .ban-sup-t { font-size: .8rem; color: #bdbdbd; margin-bottom: 12px; font-weight: 700; }
-        #banScreen .ban-btns { display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 340px; }
-        #banScreen .ban-btn { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px; border-radius: 14px; border: 1px solid #fafafa; background: #fafafa; color: #000; font-weight: 900; font-size: .95rem; text-decoration: none; }
-        #banScreen .ban-btn.ghost { background: transparent; color: #fafafa; }
-        #banScreen .ban-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
-    </style>
-    <div id="banScreen">
-        <div class="ban-ring"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></svg></div>
-        <h1 id="banTitle">تم حظر حسابك</h1>
-        <p id="banText">تم إيقاف وصولك إلى الموقع من قبل الإدارة.</p>
-        <div class="ban-reason" id="banReasonBox" style="display:none;"><small>سبب الحظر</small><span id="banReason"></span></div>
-        <div class="ban-sep"></div>
-        <div class="ban-sup-t">إذا كنت تعتقد أن الحظر تم عن طريق الخطأ، تواصل مع الدعم</div>
-        <div class="ban-btns" id="banBtns"></div>
-    </div>
-    <script>
-    (function () {
-        var KEY = 'deviceId', did = '';
-        function mk() {
-            try { if (window.crypto && crypto.randomUUID) return crypto.randomUUID(); } catch (e) {}
-            return 'd-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 12);
-        }
-        try { did = localStorage.getItem(KEY) || ''; if (!did) { did = mk(); localStorage.setItem(KEY, did); } } catch (e) { did = mk(); }
-        window.__deviceId = did;
-        var _f = window.fetch, banShown = false;
-        window.fetch = function (input, init) {
-            try {
-                var url = (typeof input === 'string') ? input : ((input && input.url) || '');
-                if (url.charAt(0) === '/' || url.indexOf(location.origin) === 0) {
-                    init = init || {};
-                    var h = new Headers(init.headers || (input && input.headers) || {});
-                    h.set('X-Device-Id', did);
-                    init.headers = h;
-                }
-            } catch (e) {}
-            return _f.call(this, input, init).then(function (res) {
-                if (res.status === 403 && res.headers.get('X-Banned')) { window.checkBanStatus(); }
-                return res;
-            });
-        };
-        function ic(p) { return '<svg viewBox="0 0 24 24">' + p + '</svg>'; }
-        function render(info) {
-            var kindAcc = info.kind === 'account';
-            document.getElementById('banTitle').innerText = kindAcc ? 'تم حظر حسابك' : 'تم حظر هذا الجهاز';
-            document.getElementById('banText').innerText = kindAcc ? 'تم إيقاف حسابك ومنعه من استخدام الموقع من قبل الإدارة.' : 'تم منع هذا الجهاز من الوصول إلى الموقع من قبل الإدارة.';
-            var rb = document.getElementById('banReasonBox');
-            if (info.reason) { document.getElementById('banReason').innerText = info.reason; rb.style.display = 'block'; } else { rb.style.display = 'none'; }
-            var sup = info.support || {}, b = '';
-            if (sup.telegram) b += '<a class="ban-btn" target="_blank" rel="noopener" href="https://t.me/' + encodeURIComponent(String(sup.telegram).replace('@', '')) + '">' + ic('<path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/>') + 'تواصل مع الدعم (تلغرام)</a>';
-            if (sup.whatsapp) b += '<a class="ban-btn ghost" target="_blank" rel="noopener" href="https://wa.me/' + String(sup.whatsapp).replace(/[^0-9]/g, '') + '">' + ic('<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>') + 'تواصل مع الدعم (واتساب)</a>';
-            if (!b) b = '<p>تواصل مع إدارة الموقع.</p>';
-            document.getElementById('banBtns').innerHTML = b;
-            document.getElementById('banScreen').classList.add('active');
-            document.querySelectorAll('body > div:not(#banScreen)').forEach(function (el) { el.style.display = 'none'; });
-            banShown = true;
-        }
-        window.checkBanStatus = async function () {
-            try {
-                var em = '';
-                try { em = localStorage.getItem('loggedInUserEmail') || ''; } catch (e) {}
-                var r = await _f('/api/ban_status?email=' + encodeURIComponent(em), { headers: { 'X-Device-Id': did }, cache: 'no-store' });
-                var info = await r.json();
-                if (info && info.banned) { render(info); }
-                else if (banShown) { location.reload(); }
-            } catch (e) {}
-        };
-        window.checkBanStatus();
-        setInterval(window.checkBanStatus, 20000);
-    })();
-    </script>
 
     <!-- MAINTENANCE SCREEN -->
     <div id="maintenanceScreen">
@@ -8890,6 +8808,415 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
     </script>
     <style id="fontOverrideStyle"></style>
     <link id="dynamicFontLink" rel="stylesheet" href="">
+    <!-- ================= مؤثرات الميلاد (ثلج 3D + بابا نويل + زينة) ================= -->
+    <style id="xmasStyle">
+        #xmasFx { display: none; position: fixed; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4500; overflow: hidden; }
+        #xmasFx.xon { display: block; }
+        #xmasSnow { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+        #xmasGarland { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top, 0px); height: 46px; filter: drop-shadow(0 3px 3px rgba(0,0,0,0.35)); }
+        #xmasGarland svg { display: block; }
+        .xg { transform-box: fill-box; transform-origin: center; animation: xtw 2s ease-in-out infinite; }
+        .xg.a2 { animation-duration: 2.6s; }
+        .xg.a3 { animation-duration: 3.1s; }
+        .xb { animation: xtw2 2.4s ease-in-out infinite; }
+        .xb.a2 { animation-duration: 3s; }
+        .xb.a3 { animation-duration: 3.6s; }
+        @keyframes xtw { 0%, 100% { opacity: 0.3; transform: scale(0.8); } 50% { opacity: 1; transform: scale(1.2); } }
+        @keyframes xtw2 { 0%, 100% { opacity: 0.72; } 50% { opacity: 1; } }
+
+        #xmasBaubles { position: absolute; left: 0; right: 0; top: env(safe-area-inset-top, 0px); height: 0; }
+        .xbw { position: absolute; top: 14px; width: 0; transform-origin: 50% 0; animation: xswing 3.4s ease-in-out infinite alternate; }
+        .xbw .xstr { display: block; width: 1px; height: var(--len, 22px); margin: 0 auto; background: linear-gradient(to bottom, rgba(255,236,170,0.95), rgba(255,236,170,0.55)); }
+        .xbw .xball { position: relative; display: block; width: var(--sz, 22px); height: var(--sz, 22px); margin-left: calc(var(--sz, 22px) / -2); border-radius: 50%;
+            background: radial-gradient(circle at 32% 26%, rgba(255,255,255,0.95) 0 7%, rgba(255,255,255,0) 14%), radial-gradient(circle at 36% 32%, var(--c1) 0%, var(--c2) 55%, var(--c3) 100%);
+            box-shadow: inset -3px -4px 7px rgba(0,0,0,0.38), inset 2px 2px 4px rgba(255,255,255,0.28), 0 4px 9px rgba(0,0,0,0.4), 0 0 12px var(--glow); }
+        .xbw .xball::before { content: ''; position: absolute; left: 50%; top: -4px; width: 8px; height: 5px; margin-left: -4px; border-radius: 2px 2px 1px 1px; background: linear-gradient(#fff1a8, #c8901a); box-shadow: 0 1px 2px rgba(0,0,0,0.4); }
+        .xbw .xball::after { content: ''; position: absolute; left: 14%; top: 10%; width: 38%; height: 22%; border-radius: 50%; background: rgba(255,255,255,0.45); filter: blur(1px); transform: rotate(-30deg); }
+        .xbw.c1 { --c1: #ff7b7b; --c2: #d3101f; --c3: #6e0009; --glow: rgba(255,60,70,0.55); }
+        .xbw.c2 { --c1: #fff0a6; --c2: #e0a526; --c3: #7e5200; --glow: rgba(255,210,90,0.55); }
+        .xbw.c3 { --c1: #a8d6ff; --c2: #2a74d6; --c3: #0a2a6b; --glow: rgba(80,160,255,0.55); }
+        .xbw.c4 { --c1: #a6f2bd; --c2: #1f9d55; --c3: #05511f; --glow: rgba(60,220,130,0.5); }
+        @keyframes xswing { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+
+        #xmasSanta { position: absolute; left: 0; top: calc(env(safe-area-inset-top, 0px) + 74px); width: clamp(230px, 52vw, 400px); display: none; transform: translate3d(-120%, 0, 0); will-change: transform; }
+        #xmasSanta.fly { display: block; animation: xfly 17s linear forwards; }
+        #xmasSanta svg { display: block; width: 100%; height: auto; overflow: visible; animation: xbob 2.4s ease-in-out infinite; filter: drop-shadow(0 6px 10px rgba(0,0,0,0.35)); }
+        @keyframes xfly { from { transform: translate3d(-110%, 0, 0); } to { transform: translate3d(calc(100vw + 10%), 0, 0); } }
+        @keyframes xbob { 0%, 100% { transform: translateY(0) rotate(-1.5deg); } 50% { transform: translateY(-11px) rotate(1.8deg); } }
+        .xdeer { animation: xdb 0.9s ease-in-out infinite alternate; }
+        @keyframes xdb { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+        .xleg { transform-box: fill-box; transform-origin: 50% 0; animation: xleg 0.45s ease-in-out infinite alternate; }
+        .xleg.r { animation-direction: alternate-reverse; }
+        @keyframes xleg { from { transform: rotate(-15deg); } to { transform: rotate(15deg); } }
+        .xnose { animation: xtw2 0.8s ease-in-out infinite; }
+        .xspark { transform-box: fill-box; transform-origin: center; animation: xtw 1.1s ease-in-out infinite; }
+
+        #xmasGreet { position: absolute; left: 50%; top: calc(env(safe-area-inset-top, 0px) + 58px); transform: translate(-50%, -14px); opacity: 0; max-width: 92vw; padding: 8px 20px; border-radius: 999px; white-space: nowrap;
+            background: linear-gradient(135deg, #c8101f, #7d0812); color: #fff; font-weight: 800; font-size: 0.82rem; letter-spacing: 0.2px; border: 1px solid rgba(255,224,140,0.85);
+            box-shadow: 0 8px 22px rgba(0,0,0,0.45), 0 0 18px rgba(255,80,80,0.45), inset 0 1px 0 rgba(255,255,255,0.35); text-shadow: 0 1px 2px rgba(0,0,0,0.5); }
+        #xmasGreet.show { animation: xgreet 6.5s ease-in-out forwards; }
+        @keyframes xgreet { 0% { opacity: 0; transform: translate(-50%, -14px) scale(0.94); } 10%, 85% { opacity: 1; transform: translate(-50%, 0) scale(1); } 100% { opacity: 0; transform: translate(-50%, -10px) scale(0.96); } }
+
+        @media (prefers-reduced-motion: reduce) { .xg, .xb, .xbw, .xdeer, .xleg, .xnose, .xspark { animation: none; } }
+    </style>
+
+    <div id="xmasFx" aria-hidden="true">
+        <canvas id="xmasSnow"></canvas>
+        <div id="xmasGarland"></div>
+        <div id="xmasBaubles">
+            <div class="xbw c1" style="left: 9%; --len: 16px; --sz: 20px; animation-delay: -0.4s;"><i class="xstr"></i><i class="xball"></i></div>
+            <div class="xbw c2" style="left: 31%; --len: 24px; --sz: 22px; animation-delay: -1.7s;"><i class="xstr"></i><i class="xball"></i></div>
+            <div class="xbw c3" style="left: 69%; --len: 22px; --sz: 21px; animation-delay: -2.4s;"><i class="xstr"></i><i class="xball"></i></div>
+            <div class="xbw c4" style="left: 91%; --len: 17px; --sz: 20px; animation-delay: -1.1s;"><i class="xstr"></i><i class="xball"></i></div>
+        </div>
+        <div id="xmasSanta"></div>
+        <div id="xmasGreet">🎄 ميلاد مجيد وكل عام وانتم بخير 🎅</div>
+    </div>
+
+    <script id="xmasScript">
+    (function () {
+        'use strict';
+        // ===== اعدادات =====
+        // FORCE_ON = true بيخلي المؤثرات شغالة طول السنة. غير هيك بتشتغل لحالها من 1 كانون الاول لحد 10 كانون الثاني
+        var FORCE_ON = false;
+        var d0 = new Date(), dv = (d0.getMonth() + 1) * 100 + d0.getDate();
+        if (!FORCE_ON && !(dv >= 1201 || dv <= 110)) return;
+
+        var root = document.getElementById('xmasFx');
+        var cv = document.getElementById('xmasSnow');
+        var garlandBox = document.getElementById('xmasGarland');
+        var santa = document.getElementById('xmasSanta');
+        var greet = document.getElementById('xmasGreet');
+        if (!root || !cv || !cv.getContext) return;
+        var ctx = cv.getContext('2d');
+
+        var reduce = false;
+        try { reduce = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+        var on = !reduce;
+
+        // ===== ثلج =====
+        var W = 0, H = 0, DPR = 1, ground = 0, light = false;
+        var flakes = [], STEP = 4, pile = [], cap = [], maxH = 26, sparks = [];
+        var spDot, spSoft, spCrystal;
+        var t = 0, raf = 0, last = 0, emaDt = 0.016, frames = 0, diffAcc = 0;
+
+        function mkSprite(kind) {
+            var S = 48, c = document.createElement('canvas');
+            c.width = S; c.height = S;
+            var g = c.getContext('2d'), r = S / 2, gr;
+            if (kind === 'soft') {
+                gr = g.createRadialGradient(r, r, 0, r, r, r);
+                gr.addColorStop(0, 'rgba(255,255,255,0.9)');
+                gr.addColorStop(0.45, 'rgba(255,255,255,0.38)');
+                gr.addColorStop(1, 'rgba(255,255,255,0)');
+                g.fillStyle = gr; g.beginPath(); g.arc(r, r, r, 0, 6.2832); g.fill();
+            } else if (kind === 'dot') {
+                gr = g.createRadialGradient(r, r, 0, r, r, r);
+                gr.addColorStop(0, '#ffffff');
+                gr.addColorStop(0.5, 'rgba(255,255,255,0.96)');
+                gr.addColorStop(0.78, light ? 'rgba(160,195,240,0.6)' : 'rgba(255,255,255,0.5)');
+                gr.addColorStop(1, light ? 'rgba(160,195,240,0)' : 'rgba(255,255,255,0)');
+                g.fillStyle = gr; g.beginPath(); g.arc(r, r, r, 0, 6.2832); g.fill();
+            } else {
+                g.translate(r, r);
+                g.strokeStyle = '#ffffff'; g.lineCap = 'round'; g.lineWidth = 2.4;
+                g.shadowColor = light ? 'rgba(90,140,210,0.95)' : 'rgba(170,215,255,0.95)'; g.shadowBlur = 5;
+                var R = r - 5, i;
+                for (i = 0; i < 6; i++) {
+                    g.save(); g.rotate(i * Math.PI / 3);
+                    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -R);
+                    g.moveTo(0, -R * 0.42); g.lineTo(R * 0.24, -R * 0.64); g.moveTo(0, -R * 0.42); g.lineTo(-R * 0.24, -R * 0.64);
+                    g.moveTo(0, -R * 0.68); g.lineTo(R * 0.16, -R * 0.84); g.moveTo(0, -R * 0.68); g.lineTo(-R * 0.16, -R * 0.84);
+                    g.stroke(); g.restore();
+                }
+                g.beginPath(); g.arc(0, 0, 2.6, 0, 6.2832); g.fillStyle = '#fff'; g.fill();
+            }
+            return c;
+        }
+        function buildSprites() { spDot = mkSprite('dot'); spSoft = mkSprite('soft'); spCrystal = mkSprite('crystal'); }
+
+        function isLightBg() {
+            try {
+                var c = getComputedStyle(document.body).backgroundColor, m = c.match(/[0-9.]+/g);
+                if (!m || m.length < 3 || (m.length > 3 && +m[3] === 0)) { c = getComputedStyle(document.documentElement).backgroundColor; m = c.match(/[0-9.]+/g); }
+                if (!m || m.length < 3 || (m.length > 3 && +m[3] === 0)) return false;
+                return (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]) / 255 > 0.62;
+            } catch (e) { return false; }
+        }
+
+        function newFlake(f, anywhere) {
+            var z = Math.pow(Math.random(), 1.5);
+            f.z = z; f.x = Math.random() * W;
+            f.y = anywhere ? Math.random() * H : -20 - Math.random() * 60;
+            f.vy = 20 + z * 62 + Math.random() * 14;
+            f.amp = 5 + z * 20; f.fr = 0.5 + Math.random() * 1.1; f.ph = Math.random() * 6.28;
+            f.rot = Math.random() * 6.28; f.rv = (Math.random() - 0.5) * 1.6;
+            if (z > 0.88) { f.kind = 2; f.s = 7 + z * 6; f.a = 0.5; }
+            else if (z > 0.62 && Math.random() < 0.55) { f.kind = 1; f.s = 6 + z * 5; f.a = 0.55 + z * 0.4; }
+            else { f.kind = 0; f.s = 1.1 + z * 3.6; f.a = 0.38 + z * 0.6; }
+            return f;
+        }
+
+        function initPile() {
+            var n = Math.ceil(W / STEP) + 2, i;
+            pile = []; cap = [];
+            for (i = 0; i < n; i++) {
+                cap[i] = maxH * (0.55 + 0.45 * (0.5 + 0.5 * Math.sin(i * 0.045) * Math.sin(i * 0.0113 + 2)));
+                pile[i] = Math.min(cap[i], 3 + 1.6 * Math.sin(i * 0.07) + 1.2 * Math.sin(i * 0.19 + 1));
+            }
+            sparks = [];
+            for (i = 0; i < 16; i++) sparks.push({ i: (Math.random() * n) | 0, ph: Math.random() * 6.28, sp: 1.2 + Math.random() * 1.6 });
+        }
+
+        function measure() {
+            var oldW = W;
+            W = cv.clientWidth || window.innerWidth; H = cv.clientHeight || window.innerHeight;
+            DPR = Math.min(window.devicePixelRatio || 1, 1.5);
+            cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+            ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+            var target = Math.max(46, Math.min(120, Math.round(W * H / 12000)));
+            if (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) target = Math.round(target * 0.7);
+            var i;
+            if (oldW && flakes.length) { for (i = 0; i < flakes.length; i++) flakes[i].x *= W / oldW; }
+            while (flakes.length < target) flakes.push(newFlake({}, true));
+            if (flakes.length > target) flakes.length = target;
+            if (!oldW || Math.abs(oldW - W) > 40) initPile();
+            updateGround();
+        }
+
+        function updateGround() {
+            var g = H, nav = document.querySelector('.bottom-nav-bar');
+            if (nav) {
+                var cs = getComputedStyle(nav);
+                if (cs.display !== 'none' && cs.visibility !== 'hidden') {
+                    var r = nav.getBoundingClientRect();
+                    if (r.height > 0 && r.top > H * 0.4 && r.top <= H) g = r.top + 1;
+                }
+            }
+            ground = g;
+            var nl = isLightBg();
+            if (nl !== light || !spDot) { light = nl; buildSprites(); }
+        }
+
+        function land(gi, f) {
+            var amt = 0.4 + f.s * 0.2, k, j, w;
+            for (k = -2; k <= 2; k++) {
+                j = gi + k; if (j < 0 || j >= pile.length) continue;
+                w = 1 - Math.abs(k) / 3;
+                pile[j] = Math.min(cap[j], pile[j] + amt * w);
+            }
+        }
+
+        function diffuse() {
+            var n = pile.length, tmp = [], i;
+            for (i = 0; i < n; i++) {
+                var a = pile[i - 1 === -1 ? 0 : i - 1], b = pile[i + 1 === n ? n - 1 : i + 1];
+                tmp[i] = pile[i] * 0.5 + (a + b) * 0.25;
+            }
+            pile = tmp;
+        }
+
+        function drawPile() {
+            var n = pile.length, i;
+            ctx.save();
+            var gr = ctx.createLinearGradient(0, ground - maxH - 4, 0, ground + 2);
+            gr.addColorStop(0, '#ffffff'); gr.addColorStop(0.35, '#f0f6ff'); gr.addColorStop(1, '#c6d9f3');
+            ctx.beginPath(); ctx.moveTo(0, ground + 3);
+            for (i = 0; i < n; i++) ctx.lineTo(i * STEP, ground - pile[i]);
+            ctx.lineTo((n - 1) * STEP, ground + 3); ctx.closePath();
+            if (light) { ctx.shadowColor = 'rgba(60,95,150,0.4)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = -1; }
+            ctx.fillStyle = gr; ctx.fill();
+            ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+            ctx.beginPath();
+            for (i = 0; i < n; i++) { if (i === 0) ctx.moveTo(0, ground - pile[0]); else ctx.lineTo(i * STEP, ground - pile[i]); }
+            ctx.lineWidth = 1.6; ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.stroke();
+            ctx.translate(0, 3.2); ctx.lineWidth = 2.4; ctx.strokeStyle = 'rgba(140,175,225,0.32)'; ctx.stroke();
+            ctx.translate(0, -3.2);
+            for (i = 0; i < sparks.length; i++) {
+                var s = sparks[i], v = Math.sin(t * s.sp + s.ph);
+                if (v <= 0.6) continue;
+                var al = (v - 0.6) / 0.4, x = s.i * STEP, y = ground - (pile[s.i] || 0) - 3;
+                ctx.globalAlpha = al; ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+                ctx.beginPath(); ctx.moveTo(x - 4, y); ctx.lineTo(x + 4, y); ctx.moveTo(x, y - 4); ctx.lineTo(x, y + 4); ctx.stroke();
+                ctx.beginPath(); ctx.arc(x, y, 1.6, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        function frame(ts) {
+            raf = requestAnimationFrame(frame);
+            if (document.hidden) { last = 0; return; }
+            if (!last) { last = ts; return; }
+            var dt = Math.min((ts - last) / 1000, 0.05); last = ts; t += dt;
+            emaDt = emaDt * 0.95 + dt * 0.05; frames++;
+            if (frames % 150 === 0 && emaDt > 0.031 && flakes.length > 32) flakes.length = Math.floor(flakes.length * 0.8);
+            if (frames % 120 === 0) updateGround();
+            diffAcc += dt; if (diffAcc > 0.45) { diffAcc = 0; diffuse(); }
+            var gust = Math.sin(t * 0.17) * 16 + Math.sin(t * 0.43) * 7 + (Math.sin(t * 0.05) > 0.85 ? 22 : 0);
+            ctx.clearRect(0, 0, W, H);
+            var i, f, px, gi;
+            for (i = 0; i < flakes.length; i++) {
+                f = flakes[i];
+                f.y += f.vy * dt; f.ph += f.fr * dt; f.rot += f.rv * dt;
+                f.x += gust * (0.25 + f.z * 0.9) * dt;
+                px = f.x + Math.sin(f.ph) * f.amp;
+                if (px < -30) { f.x += W + 60; px += W + 60; } else if (px > W + 30) { f.x -= W + 60; px -= W + 60; }
+                if (f.y > ground - maxH - 10) {
+                    gi = (px / STEP) | 0;
+                    if (gi >= 0 && gi < pile.length && f.y + f.s * 0.4 >= ground - pile[gi]) { land(gi, f); newFlake(f, false); continue; }
+                }
+                if (f.y > H + 20) { newFlake(f, false); continue; }
+                ctx.globalAlpha = f.a;
+                if (f.kind === 1) {
+                    ctx.save(); ctx.translate(px, f.y); ctx.rotate(f.rot);
+                    ctx.drawImage(spCrystal, -f.s, -f.s, f.s * 2, f.s * 2); ctx.restore();
+                } else {
+                    ctx.drawImage(f.kind === 2 ? spSoft : spDot, px - f.s, f.y - f.s, f.s * 2, f.s * 2);
+                }
+            }
+            ctx.globalAlpha = 1;
+            drawPile();
+        }
+        function startLoop() { if (!raf) { last = 0; raf = requestAnimationFrame(frame); } }
+        function stopLoop() { if (raf) { cancelAnimationFrame(raf); raf = 0; } }
+
+        // ===== اضواء الزينة =====
+        var GC = {
+            r: ['#ffb0b0', '#ff2d3d', '#a00016'], g: ['#b8ffcd', '#22d160', '#0a6b2c'], b: ['#acdcff', '#2f8cff', '#0b3f9a'],
+            y: ['#fff4b8', '#ffc933', '#a8710a'], p: ['#ffc6f2', '#ff4fc3', '#8e1066']
+        };
+        function buildGarland() {
+            var Wd = document.documentElement.clientWidth || window.innerWidth;
+            var segs = Math.max(4, Math.round(Wd / 92)), sw = Wd / segs, sag = 13, y0 = 3, k, j, n = 0;
+            var order = ['r', 'y', 'g', 'b', 'p'];
+            var s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + Wd + '" height="46" viewBox="0 0 ' + Wd + ' 46"><defs>';
+            for (k in GC) {
+                s += '<radialGradient id="xbb_' + k + '" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="' + GC[k][0] + '"/><stop offset="0.5" stop-color="' + GC[k][1] + '"/><stop offset="1" stop-color="' + GC[k][2] + '"/></radialGradient>';
+                s += '<radialGradient id="xgl_' + k + '"><stop offset="0" stop-color="' + GC[k][1] + '" stop-opacity="0.8"/><stop offset="1" stop-color="' + GC[k][1] + '" stop-opacity="0"/></radialGradient>';
+            }
+            s += '</defs>';
+            var wire = '', bulbs = '';
+            for (j = 0; j < segs; j++) {
+                var x0 = j * sw, x1 = x0 + sw, cx = x0 + sw / 2, cy = y0 + 2 * sag;
+                wire += '<path d="M' + x0.toFixed(1) + ' ' + y0 + ' Q' + cx.toFixed(1) + ' ' + cy + ' ' + x1.toFixed(1) + ' ' + y0 + '" fill="none" stroke="#173a26" stroke-width="2.2" stroke-linecap="round"/>';
+                wire += '<path d="M' + x0.toFixed(1) + ' ' + (y0 - 0.6) + ' Q' + cx.toFixed(1) + ' ' + (cy - 0.6) + ' ' + x1.toFixed(1) + ' ' + (y0 - 0.6) + '" fill="none" stroke="#3f8f5c" stroke-width="0.7" stroke-opacity="0.7"/>';
+                var ts = [0.13, 0.37, 0.63, 0.87], q;
+                for (q = 0; q < ts.length; q++) {
+                    var tt = ts[q], u = 1 - tt;
+                    var bx = u * u * x0 + 2 * u * tt * cx + tt * tt * x1;
+                    var by = u * u * y0 + 2 * u * tt * cy + tt * tt * y0;
+                    var dx = 2 * u * (cx - x0) + 2 * tt * (x1 - cx), dy = 2 * u * (cy - y0) + 2 * tt * (y0 - cy);
+                    var tilt = Math.atan2(dy, dx) * 57.3 * 0.55;
+                    var c = order[n % order.length], cl = 'a' + (1 + (n % 3));
+                    var dl = ((n * 0.37) % 2).toFixed(2);
+                    bulbs += '<g transform="translate(' + bx.toFixed(1) + ' ' + by.toFixed(1) + ') rotate(' + tilt.toFixed(1) + ')">' +
+                        '<circle class="xg ' + cl + '" style="animation-delay:-' + dl + 's" cx="0" cy="11" r="11" fill="url(#xgl_' + c + ')"/>' +
+                        '<rect x="-2.1" y="-1.5" width="4.2" height="5.5" rx="1.1" fill="#262626"/>' +
+                        '<path class="xb ' + cl + '" style="animation-delay:-' + dl + 's" d="M-3.5 4 C-4.8 10 -3.1 15 0 16.2 C3.1 15 4.8 10 3.5 4 Z" fill="url(#xbb_' + c + ')"/>' +
+                        '<ellipse cx="-1.3" cy="9" rx="0.9" ry="2.7" fill="#fff" opacity="0.72"/></g>';
+                    n++;
+                }
+            }
+            garlandBox.innerHTML = s + wire + bulbs + '</svg>';
+        }
+
+        // ===== بابا نويل والغزلان =====
+        function deer(tx, ty, sc, lead) {
+            var leg = 'fill="none" stroke="#6b4423" stroke-width="3.4" stroke-linecap="round"';
+            var o = '<g transform="translate(' + tx + ' ' + ty + ') scale(' + sc + ')"><g class="xdeer">';
+            o += '<g class="xleg"><path d="M36 36 C41 44 47 46 51 51" ' + leg + '/></g>';
+            o += '<g class="xleg r"><path d="M31 37 C29 46 35 50 33 56" ' + leg + '/></g>';
+            o += '<g class="xleg r"><path d="M17 36 C13 44 7 46 3 51" ' + leg + '/></g>';
+            o += '<g class="xleg"><path d="M22 38 C24 46 18 50 20 56" ' + leg + '/></g>';
+            o += '<path d="M10 25 C3 21 1 26 5 30 Z" fill="#fff6e6"/>';
+            o += '<ellipse cx="28" cy="30" rx="19" ry="10.5" transform="rotate(-5 28 30)" fill="url(#xdBody)"/>';
+            o += '<ellipse cx="28" cy="34" rx="14" ry="5" fill="#e0b27c" opacity="0.45"/>';
+            o += '<path d="M40 26 C45 22 49 16 51 10 L58 13 C56 22 52 31 46 37 Z" fill="url(#xdBody)"/>';
+            o += '<ellipse cx="58" cy="11" rx="7.5" ry="5" transform="rotate(22 58 11)" fill="url(#xdBody)"/>';
+            o += '<ellipse cx="64" cy="15" rx="4.2" ry="3.2" transform="rotate(22 64 15)" fill="#8a5a30"/>';
+            if (lead) { o += '<circle class="xnose" cx="67.5" cy="16" r="9" fill="url(#xNose)"/><circle cx="67.5" cy="16" r="2.5" fill="#ff2a2a"/><circle cx="66.8" cy="15.2" r="0.8" fill="#ffd0d0"/>'; }
+            else { o += '<circle cx="67.5" cy="16" r="2.2" fill="#2b1a10"/>'; }
+            o += '<path d="M53 6 C48 3 47 9 52 11 Z" fill="#8a5528"/><circle cx="60.5" cy="9.5" r="1.1" fill="#1a0d05"/>';
+            o += '<g stroke="#6a4424" stroke-width="1.8" fill="none" stroke-linecap="round"><path d="M55 6 C53 0 57 -4 55 -10"/><path d="M55.5 -1 C59 -2 61 -5 60 -8"/><path d="M54.5 3 C50 1 47 -2 47 -6"/><path d="M55 -6 C52 -7 51 -9 51 -11"/></g>';
+            o += '<circle cx="47" cy="25" r="2.3" fill="url(#xGold)"/>';
+            return o + '</g></g>';
+        }
+        function santaSVG() {
+            var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 430 150"><defs>' +
+                '<linearGradient id="xTrail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffdc78" stop-opacity="0"/><stop offset="1" stop-color="#fff2b0" stop-opacity="0.9"/></linearGradient>' +
+                '<radialGradient id="xSuit" cx="0.35" cy="0.3" r="0.85"><stop offset="0" stop-color="#ff6a6a"/><stop offset="0.55" stop-color="#d3141f"/><stop offset="1" stop-color="#85091a"/></radialGradient>' +
+                '<linearGradient id="xSleigh" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5252"/><stop offset="0.5" stop-color="#b30f1b"/><stop offset="1" stop-color="#650611"/></linearGradient>' +
+                '<linearGradient id="xGold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b0"/><stop offset="0.5" stop-color="#e8b32e"/><stop offset="1" stop-color="#9b6a0a"/></linearGradient>' +
+                '<linearGradient id="xdBody" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#c58650"/><stop offset="0.55" stop-color="#8f5a2c"/><stop offset="1" stop-color="#5a3517"/></linearGradient>' +
+                '<radialGradient id="xSack" cx="0.35" cy="0.3" r="0.8"><stop offset="0" stop-color="#5ee09a"/><stop offset="0.6" stop-color="#1f9d5a"/><stop offset="1" stop-color="#0b5a30"/></radialGradient>' +
+                '<radialGradient id="xSkin" cx="0.4" cy="0.35" r="0.8"><stop offset="0" stop-color="#ffe0c4"/><stop offset="1" stop-color="#e9ab82"/></radialGradient>' +
+                '<radialGradient id="xNose"><stop offset="0" stop-color="#ff3030" stop-opacity="0.95"/><stop offset="1" stop-color="#ff3030" stop-opacity="0"/></radialGradient>' +
+                '<radialGradient id="xAura" cx="0.5" cy="0.5" r="0.5"><stop offset="0" stop-color="#ffe28a" stop-opacity="0.34"/><stop offset="1" stop-color="#ffe28a" stop-opacity="0"/></radialGradient>' +
+                '</defs>';
+            s += '<ellipse cx="250" cy="86" rx="215" ry="68" fill="url(#xAura)"/>';
+            s += '<path d="M0 84 C60 74 110 82 140 86 L140 96 C110 98 60 96 0 90 Z" fill="url(#xTrail)"/>';
+            s += '<circle class="xspark" cx="22" cy="80" r="2.2" fill="#fff"/><circle class="xspark" style="animation-delay:-0.4s" cx="58" cy="94" r="1.8" fill="#ffe9a0"/><circle class="xspark" style="animation-delay:-0.8s" cx="92" cy="78" r="2.4" fill="#fff"/><circle class="xspark" style="animation-delay:-0.2s" cx="118" cy="98" r="1.7" fill="#ffd36a"/><circle class="xspark" style="animation-delay:-0.6s" cx="40" cy="100" r="1.5" fill="#fff"/>';
+            s += deer(255, 78, 0.92, false);
+            s += deer(335, 72, 1, true);
+            s += '<path d="M236 94 C248 94 254 97 266 100" fill="none" stroke="#f5c542" stroke-width="1.4"/><path d="M296 101 C316 101 330 99 344 99" fill="none" stroke="#f5c542" stroke-width="1.4"/>';
+            s += '<path d="M208 86 C250 72 300 80 346 94" fill="none" stroke="#c9972a" stroke-width="1" stroke-opacity="0.9"/>';
+            s += '<ellipse cx="151" cy="61" rx="17" ry="19" fill="url(#xSack)"/><path d="M143 44 C148 40 154 40 159 44 L156 50 L146 50 Z" fill="url(#xGold)"/>' +
+                '<rect x="139" y="62" width="9" height="9" rx="1" fill="#3b82f6"/><rect x="142.6" y="62" width="1.8" height="9" fill="#ffe08a"/>' +
+                '<path d="M154 54 L156 59 L161 59 L157 62 L158.5 67 L154 64 L149.5 67 L151 62 L147 59 L152 59 Z" fill="#ffe08a" opacity="0.9"/>';
+            s += '<path d="M176 100 C174 86 178 74 192 72 C206 74 210 86 208 100 Z" fill="url(#xSuit)"/>' +
+                '<rect x="177" y="87" width="30" height="4.2" fill="#1d1d1d"/><rect x="188.5" y="85.8" width="7" height="6.6" rx="1" fill="url(#xGold)"/>' +
+                '<path d="M200 78 C209 71 214 65 216 58" fill="none" stroke="#c9111e" stroke-width="6.5" stroke-linecap="round"/>' +
+                '<circle cx="217" cy="55.5" r="4" fill="#fff"/>' +
+                '<path d="M182 82 C188 90 200 91 208 87" fill="none" stroke="#b30f1b" stroke-width="5.5" stroke-linecap="round"/><circle cx="208.5" cy="86.5" r="3.4" fill="#fff"/>';
+            s += '<circle cx="192" cy="58" r="9.6" fill="url(#xSkin)"/>' +
+                '<path d="M182.5 60 C181 76 203 76 201.5 60 C197 65 187 65 182.5 60 Z" fill="#fff"/>' +
+                '<ellipse cx="192" cy="63" rx="5.4" ry="2" fill="#fff"/>' +
+                '<circle cx="188.3" cy="57.4" r="1" fill="#2b2b2b"/><circle cx="195.7" cy="57.4" r="1" fill="#2b2b2b"/>' +
+                '<circle cx="192" cy="60.4" r="1.7" fill="#e88a8a"/>' +
+                '<path d="M181.5 55 C182 41 193 35 205 41 C212 45 214 51 214 57 C209 50 201 48 196.5 52 C191 51 186 52 181.5 55 Z" fill="url(#xSuit)"/>' +
+                '<path d="M181.5 54.5 C187 50.5 197 50.5 202.5 54.5 L202.5 58 C197 54.8 187 54.8 181.5 58 Z" fill="#fff"/>' +
+                '<circle cx="214.5" cy="58.5" r="4.4" fill="#fff"/>';
+            s += '<path d="M134 72 C134 72 134 100 138 104 C142 110 150 112 162 112 L216 112 C228 112 236 104 238 92 C239 86 234 82 229 85 C224 88 222 92 214 92 L160 92 C152 92 150 86 150 80 L150 72 Z" fill="url(#xSleigh)" stroke="#6d0710" stroke-width="1"/>' +
+                '<path d="M140 100 C150 104 160 105 170 105 L214 105 C224 105 230 100 233 94" fill="none" stroke="url(#xGold)" stroke-width="2.6" stroke-linecap="round"/>' +
+                '<path d="M128 113 C128 125 150 127 175 125 L222 125 C237 125 241 113 233 106" fill="none" stroke="url(#xGold)" stroke-width="4" stroke-linecap="round"/>' +
+                '<path d="M150 112 L152 125 M200 112 L202 125" stroke="#d9a62e" stroke-width="3" stroke-linecap="round"/>';
+            return s + '</svg>';
+        }
+
+        // ===== تشغيل =====
+        var santaTimer = 0, greetTimer = 0, builtGarland = false, resizeT = 0;
+        function fly() {
+            if (!on) return;
+            santa.classList.remove('fly'); void santa.offsetWidth; santa.classList.add('fly');
+        }
+        function planSanta(first) {
+            clearTimeout(santaTimer);
+            santaTimer = setTimeout(function () { fly(); planSanta(false); }, first ? 7000 : 50000 + Math.random() * 35000);
+        }
+        santa.addEventListener('animationend', function (e) { if (e.animationName === 'xfly') santa.classList.remove('fly'); });
+
+        function showGreet() {
+            try { if (sessionStorage.getItem('xmas_greet')) return; sessionStorage.setItem('xmas_greet', '1'); } catch (e) {}
+            greetTimer = setTimeout(function () { greet.classList.remove('show'); void greet.offsetWidth; greet.classList.add('show'); }, 4500);
+        }
+
+        function apply() {
+            root.classList.toggle('xon', on);
+            if (on) {
+                if (!builtGarland) { buildGarland(); santa.innerHTML = santaSVG(); builtGarland = true; }
+                measure(); startLoop(); planSanta(true); showGreet();
+            } else {
+                stopLoop(); clearTimeout(santaTimer); clearTimeout(greetTimer); santa.classList.remove('fly');
+            }
+        }
+        window.addEventListener('resize', function () {
+            clearTimeout(resizeT);
+            resizeT = setTimeout(function () { if (!on) return; buildGarland(); measure(); }, 200);
+        });
+        apply();
+    })();
+    </script>
+    <!-- ================= نهاية مؤثرات الميلاد ================= -->
 </body>
 </html>
 """
@@ -9891,8 +10218,6 @@ ADMIN_HTML_CONTENT = """
 <symbol id="i-hash" viewBox="0 0 24 24"><line x1="4" x2="20" y1="9" y2="9"/><line x1="4" x2="20" y1="15" y2="15"/><line x1="10" x2="8" y1="3" y2="21"/><line x1="16" x2="14" y1="3" y2="21"/></symbol>
 <symbol id="i-log-in" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><polyline points="10 17 15 12 10 7"/><line x1="15" x2="3" y1="12" y2="12"/></symbol>
 <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><line x1="8" x2="16" y1="21" y2="21"/><line x1="12" x2="12" y1="17" y2="21"/></symbol>
-<symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/></symbol>
-<symbol id="i-unlock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></symbol>
 <symbol id="i-bar-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></symbol>
 <symbol id="i-line-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></symbol>
 <symbol id="i-pie-chart" viewBox="0 0 24 24"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></symbol>
@@ -10080,7 +10405,6 @@ ADMIN_HTML_CONTENT = """
                 <button class="sub-menu-btn" onclick="openBalanceModal('add')">شحن مستخدم</button>
                 <button class="sub-menu-btn" onclick="openBalanceModal('deduct')">خصم من مستخدم</button>
                 <button class="sub-menu-btn" onclick="openClientInspectPrompt()">كشف عميل</button>
-                <button class="sub-menu-btn" onclick="openBanCenter(true)">مركز الحظر</button>
                 <button class="sub-menu-btn" onclick="openClientsListScreen()" style="color:#2dd4bf; border-color:#2dd4bf; font-weight:800;">عرض العملاء</button>
                 <button class="sub-menu-btn" onclick="openAnnouncementModal()" style="color:#facc15; border-color:#facc15; font-weight:800;"><svg class="ic"><use href="#i-megaphone"/></svg> الإذاعة</button>
                 <button class="sub-menu-btn" onclick="openAdminAccountsScreen()" style="color:#a78bfa; border-color:#a78bfa; font-weight:800;"><svg class="ic"><use href="#i-user-plus"/></svg> اضافة عملاء (ادمنية)</button>
@@ -12381,7 +12705,7 @@ ADMIN_HTML_CONTENT = """
         .ci-row .k{display:flex;align-items:center;gap:8px;color:var(--c-mu);font-weight:700;font-size:.78rem}
         .ci-row .v{font-weight:800;direction:ltr;text-align:right;word-break:break-all}
         .ci-hist{display:flex;flex-direction:column;gap:8px;margin-top:14px}
-        .ci-hrow{display:grid;grid-template-columns:1.3fr 1fr 1fr 34px 36px;gap:8px;align-items:center;border:1px solid var(--c-ln);border-radius:12px;padding:10px 12px;font-size:.72rem;background:var(--c-bg)}
+        .ci-hrow{display:grid;grid-template-columns:1.3fr 1fr 1fr 42px;gap:8px;align-items:center;border:1px solid var(--c-ln);border-radius:12px;padding:10px 12px;font-size:.72rem;background:var(--c-bg)}
         .ci-hrow.head{border:none;background:transparent;color:var(--c-mu);font-weight:800;letter-spacing:.08em;padding:0 12px}
         .ci-hrow .ip{font-family:ui-monospace,Menlo,Consolas,monospace;font-weight:800;direction:ltr;text-align:right}
         .ci-hrow .t{direction:ltr;text-align:right;color:var(--c-mu)}
@@ -12413,81 +12737,6 @@ ADMIN_HTML_CONTENT = """
                 </div>
             </div>
             <div class="ci-wrap" id="ciBody"></div>
-        </div>
-
-        <style>
-        #banModal, #banCenterScreen { --c-bg:#000; --c-s1:#0b0b0b; --c-s2:#161616; --c-ln:#272727; --c-ln2:#454545; --c-tx:#fafafa; --c-mu:#8f8f8f; --c-inv:#000; }
-        body.light-mode-admin #banModal, body.light-mode-admin #banCenterScreen { --c-bg:#fff; --c-s1:#fafafa; --c-s2:#efefef; --c-ln:#dedede; --c-ln2:#b5b5b5; --c-tx:#0a0a0a; --c-mu:#6a6a6a; --c-inv:#fff; }
-        #banModal .ic, #banCenterScreen .ic { width:1.1em; height:1.1em; stroke:currentColor; fill:none; color:inherit; filter:none; }
-        #banModal { display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; z-index:10001; background:rgba(0,0,0,.72); align-items:center; justify-content:center; padding:18px; color:var(--c-tx); }
-        #banModal.active { display:flex; }
-        .bm-box { width:100%; max-width:400px; max-height:92vh; overflow-y:auto; background:var(--c-s1); border:1px solid var(--c-ln2); border-radius:22px; padding:22px; box-shadow:0 0 0 4px var(--c-bg),0 0 0 5px var(--c-ln2); display:flex; flex-direction:column; gap:12px; }
-        .bm-ring { align-self:center; width:62px; height:62px; border-radius:50%; border:2px solid var(--c-tx); display:flex; align-items:center; justify-content:center; font-size:1.7rem; }
-        .bm-title { text-align:center; font-weight:900; font-size:1.1rem; }
-        .bm-target { text-align:center; font-family:ui-monospace,Menlo,Consolas,monospace; direction:ltr; font-weight:800; border:1px dashed var(--c-ln2); border-radius:12px; padding:10px; word-break:break-all; font-size:.85rem; }
-        .bm-box label { font-size:.74rem; color:var(--c-mu); font-weight:800; letter-spacing:.08em; }
-        .bm-box textarea, .bc-search { width:100%; box-sizing:border-box; background:var(--c-bg); color:var(--c-tx); border:1px solid var(--c-ln2); border-radius:12px; padding:12px; font-family:inherit; font-size:.88rem; outline:none; resize:none; }
-        .bm-box textarea { min-height:76px; }
-        .bm-chips { display:flex; flex-wrap:wrap; gap:6px; }
-        .bm-chips button { border:1px solid var(--c-ln2); background:transparent; color:var(--c-tx); border-radius:999px; padding:5px 12px; font-size:.72rem; font-weight:700; cursor:pointer; font-family:inherit; }
-        .bm-chips button:active { background:var(--c-tx); color:var(--c-inv); }
-        .bm-note { font-size:.72rem; color:var(--c-mu); line-height:1.7; }
-        #banCenterScreen { display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; z-index:9998; background:var(--c-bg); color:var(--c-tx); overflow-y:auto; flex-direction:column; }
-        .bc-tabs { display:flex; gap:8px; }
-        .bc-tab { flex:1; border:1px solid var(--c-ln2); background:transparent; color:var(--c-mu); border-radius:12px; padding:10px 6px; font-weight:800; font-size:.78rem; cursor:pointer; font-family:inherit; display:flex; align-items:center; justify-content:center; gap:6px; }
-        .bc-tab.on { background:var(--c-tx); color:var(--c-inv); border-color:var(--c-tx); }
-        #bcStats { grid-template-columns:repeat(3,1fr) !important; gap:8px; }
-        #bcStats .ci-stat { padding:12px 10px; }
-        #bcStats .ci-stat .k span { font-size:.62rem; }
-        .ci-mini { width:34px; height:34px; border-radius:10px; border:1px solid var(--c-ln2); background:transparent; color:var(--c-tx); display:inline-flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; }
-        .ci-mini:active { background:var(--c-tx); color:var(--c-inv); }
-        .ci-mini.solid { background:var(--c-tx); color:var(--c-inv); border-color:var(--c-tx); }
-        .ci-banstate { display:flex; align-items:center; justify-content:center; gap:8px; border:1px solid var(--c-ln2); border-radius:14px; padding:14px; font-weight:900; font-size:1rem; margin-bottom:6px; color:var(--c-tx); background:var(--c-bg); }
-        .ci-banstate.on { background:var(--c-tx); color:var(--c-inv); border-color:var(--c-tx); }
-        .ci-btn.ghost { background:transparent; color:var(--c-tx); }
-        </style>
-        <div id="banModal">
-            <div class="bm-box">
-                <div class="bm-ring"><svg class="ic"><use href="#i-ban"/></svg></div>
-                <div class="bm-title" id="bmTitle">حظر</div>
-                <div class="bm-target" id="bmTarget"></div>
-                <label>سبب الحظر (يظهر للعميل على شاشة الحظر)</label>
-                <textarea id="bmReason" maxlength="200" placeholder="اكتب السبب..."></textarea>
-                <div class="bm-chips">
-                    <button onclick="bmChip(this)">مخالفة شروط الاستخدام</button>
-                    <button onclick="bmChip(this)">عملية احتيال</button>
-                    <button onclick="bmChip(this)">إيداع مزيّف</button>
-                    <button onclick="bmChip(this)">إساءة للدعم</button>
-                    <button onclick="bmChip(this)">حساب مكرر</button>
-                </div>
-                <div class="bm-note" id="bmNote"></div>
-                <button class="ci-btn" id="bmConfirm" style="background:var(--c-tx);color:var(--c-inv);border:1px solid var(--c-tx);" onclick="bmSubmit()"><svg class="ic"><use href="#i-ban"/></svg>تأكيد الحظر</button>
-                <button class="ci-btn ghost" style="background:transparent;color:var(--c-tx);border:1px solid var(--c-ln2);" onclick="bmClose()">إلغاء</button>
-            </div>
-        </div>
-
-        <div id="banCenterScreen">
-            <div class="ci-top">
-                <div class="ci-top-t"><svg class="ic"><use href="#i-ban"/></svg><div><span>مركز الحظر</span><small>BAN CENTER</small></div></div>
-                <div style="display:flex;gap:8px;">
-                    <button class="ci-ibtn" title="تحديث" onclick="bcLoad()"><svg class="ic"><use href="#i-refresh"/></svg></button>
-                    <button class="ci-ibtn" title="إغلاق" onclick="closeBanCenter()"><svg class="ic"><use href="#i-x"/></svg></button>
-                </div>
-            </div>
-            <div class="ci-wrap">
-                <div class="ci-grid" id="bcStats"></div>
-                <div class="ci-card lux">
-                    <div class="ci-sec"><svg class="ic"><use href="#i-plus"/></svg>حظر يدوي</div>
-                    <input class="bc-search" id="bcManual" dir="ltr" placeholder="IP مثال: 185.10.20.30  أو إيميل الحساب">
-                    <div style="display:flex;gap:8px;margin-top:10px;">
-                        <button class="ci-btn" style="padding:11px;font-size:.82rem;" onclick="bcManualBan('ip')"><svg class="ic"><use href="#i-globe"/></svg>حظر IP</button>
-                        <button class="ci-btn ghost" style="padding:11px;font-size:.82rem;background:transparent;color:var(--c-tx);" onclick="bcManualBan('account')"><svg class="ic"><use href="#i-user"/></svg>حظر حساب</button>
-                    </div>
-                </div>
-                <div class="bc-tabs" id="bcTabs"></div>
-                <input class="bc-search" id="bcSearch" placeholder="بحث..." oninput="bcRender()">
-                <div class="ci-list" id="bcList"></div>
-            </div>
         </div>
 
         <div id="appearanceFullScreen" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:#0a0a12; z-index:99999; overflow-y:auto; flex-direction:column;">
@@ -18659,14 +18908,6 @@ ADMIN_HTML_CONTENT = """
                 + '</div></div></div>'
                 + '<div class="ci-bal"><div><div class="ci-bal-l">الرصيد الحالي</div></div><div class="ci-bal-v">' + ciMoney(d.balance) + ' $</div></div></div>';
 
-            // ---- حالة الحظر ----
-            h += '<div class="ci-card lux"><div class="ci-sec">' + ciIc('ban') + 'الحظر</div>'
-                + '<div class="ci-banstate ' + (d.banned ? 'on' : '') + '">' + ciIc(d.banned ? 'x-circle' : 'check-circle') + (d.banned ? 'الحساب محظور' : 'الحساب نشط') + '</div>'
-                + (d.banned ? ciRow('calendar', 'تاريخ الحظر', ciV(d.banned_at)) + ciRow('user', 'بواسطة', ciV(d.banned_by)) + ciRow('receipt', 'السبب', ciV(d.ban_reason)) : '')
-                + '<div style="height:10px"></div>'
-                + '<button class="ci-btn ' + (d.banned ? 'ghost' : '') + '" data-a="' + (d.banned ? 'unban' : 'ban') + '" data-k="account" data-v="' + ciEsc(d.email) + '" onclick="banAct(this)">' + ciIc(d.banned ? 'unlock' : 'ban') + (d.banned ? 'فك حظر الحساب' : 'حظر الحساب') + '</button>'
-                + '<div style="height:8px"></div><button class="ci-btn ghost" onclick="openBanCenter(false)">' + ciIc('shield') + 'فتح مركز الحظر</button></div>';
-
             // ---- الـ IP ----
             const ipTxt = d.last_ip ? ciEsc(d.last_ip) : 'غير متوفر';
             h += '<div class="ci-card"><div class="ci-sec">' + ciIc('globe') + 'عنوان الـ IP</div>'
@@ -18677,25 +18918,14 @@ ADMIN_HTML_CONTENT = """
                 + ciRow('log-in', 'IP التسجيل', ciV(d.signup_ip))
                 + ciRow('monitor', 'عدد العناوين المستخدمة', ciEsc((d.ip_history || []).length));
             if ((d.ip_history || []).length) {
-                h += '<div class="ci-hist"><div class="ci-hrow head"><span>IP</span><span>أول ظهور</span><span>آخر ظهور</span><span style="text-align:center;">مرات</span><span></span></div>';
+                h += '<div class="ci-hist"><div class="ci-hrow head"><span>IP</span><span>أول ظهور</span><span>آخر ظهور</span><span style="text-align:center;">مرات</span></div>';
                 d.ip_history.forEach(function (x) {
-                    h += '<div class="ci-hrow"><span class="ip">' + ciEsc(x.ip) + '</span><span class="t">' + ciV(x.first) + '</span><span class="t">' + ciV(x.last) + '</span><span class="n">' + ciEsc(x.count || 1) + '</span>'
-                        + '<button class="ci-mini ' + (x.banned ? 'solid' : '') + '" title="' + (x.banned ? 'فك حظر الـ IP' : 'حظر الـ IP') + '" data-a="' + (x.banned ? 'unban' : 'ban') + '" data-k="ip" data-v="' + ciEsc(x.ip) + '" data-e="' + ciEsc(d.email) + '" onclick="banAct(this)">' + ciIc(x.banned ? 'unlock' : 'ban') + '</button></div>';
+                    h += '<div class="ci-hrow"><span class="ip">' + ciEsc(x.ip) + '</span><span class="t">' + ciV(x.first) + '</span><span class="t">' + ciV(x.last) + '</span><span class="n">' + ciEsc(x.count || 1) + '</span></div>';
                 });
                 h += '</div>';
             } else {
                 h += '<div class="ci-note">لا يوجد IP مسجّل لهذا العميل بعد. التسجيل يبدأ من أول دخول أو شراء أو تسجيل جديد بعد هذا التحديث، والحسابات القديمة تتعبّى تلقائياً أول ما يستخدمها صاحبها.</div>';
             }
-            h += '</div>';
-
-            // ---- الأجهزة ----
-            h += '<div class="ci-card"><div class="ci-sec">' + ciIc('monitor') + 'الأجهزة (' + ciEsc((d.devices || []).length) + ')</div>';
-            if ((d.devices || []).length) {
-                h += '<div class="ci-list">' + d.devices.map(function (x) {
-                    return '<div class="ci-item"><div class="l"><b style="direction:ltr;text-align:right;">' + ciEsc(String(x.id).slice(0, 8)) + '…' + (x.banned ? ' (محظور)' : '') + '</b><small>آخر ظهور ' + ciEsc(x.last) + ' | ' + ciEsc(x.count || 1) + ' مرة</small></div>'
-                        + '<button class="ci-mini ' + (x.banned ? 'solid' : '') + '" title="' + (x.banned ? 'فك حظر الجهاز' : 'حظر الجهاز') + '" data-a="' + (x.banned ? 'unban' : 'ban') + '" data-k="device" data-v="' + ciEsc(x.id) + '" data-l="جهاز ' + ciEsc(String(x.id).slice(0, 8)) + '…" data-e="' + ciEsc(d.email) + '" onclick="banAct(this)">' + ciIc(x.banned ? 'unlock' : 'ban') + '</button></div>';
-                }).join('') + '</div><div class="ci-note">الجهاز بيتعرّف عليه بمعرّف خاص بمتصفح العميل، وهو أدق من الـ IP. العميل ممكن يتجاوزه بمسح بيانات المتصفح، ولهيك الأفضل حظر الحساب والجهاز مع بعض.</div>';
-            } else { h += '<div class="ci-empty">ما في أجهزة مسجّلة بعد. بتتسجّل من أول دخول أو شراء بعد التحديث.</div>'; }
             h += '</div>';
 
             // ---- الأرقام المالية ----
@@ -18755,100 +18985,6 @@ ADMIN_HTML_CONTENT = """
                 + '<div class="ci-togrow"><span>' + ciIc('plug') + 'تفعيل خانة API</span><input type="checkbox" class="ci-sw" id="inspectApiToggle" ' + (d.api_enabled ? 'checked' : '') + ' onchange="toggleClientApiStatus(this.checked)"></div>';
 
             document.getElementById('ciBody').innerHTML = h;
-        }
-
-        var bmState = null;
-        function bmChip(b) { var t = document.getElementById('bmReason'); t.value = b.innerText; }
-        function bmClose() { document.getElementById('banModal').classList.remove('active'); bmState = null; }
-        function bmOpen(kind, value, label, email) {
-            bmState = { kind: kind, value: value, email: email || '' };
-            const T = { account: 'حظر الحساب', ip: 'حظر عنوان IP', device: 'حظر الجهاز' };
-            const N = {
-                account: 'العميل رح يشوف شاشة "محظور" كل ما فتح الموقع أو سجّل دخول، ورح يتوقف أي استخدام للـ API تبعه.',
-                ip: 'تنبيه: حظر الـ IP بيشمل كل مين على نفس الشبكة (واي فاي مشترك أو نفس شركة الاتصالات). استخدمه بحذر.',
-                device: 'الجهاز بينحظر بمعرّفه الخاص، وهو أدق من الـ IP. بس العميل ممكن يتجاوزه إذا مسح بيانات المتصفح.'
-            };
-            document.getElementById('bmTitle').innerText = T[kind] || 'حظر';
-            document.getElementById('bmTarget').innerText = label || value;
-            document.getElementById('bmNote').innerText = N[kind] || '';
-            document.getElementById('bmReason').value = '';
-            document.getElementById('banModal').classList.add('active');
-        }
-        async function bmPost(url, body) {
-            try {
-                const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-                return await res.json();
-            } catch (e) { return { status: 'error', message: 'تعذر الاتصال بالخادم' }; }
-        }
-        async function bmSubmit() {
-            if (!bmState) return;
-            const reason = document.getElementById('bmReason').value.trim();
-            const r = bmState.kind === 'account'
-                ? await bmPost('/api/ban_account', { email: bmState.value, reason: reason })
-                : await bmPost('/api/ban_device', { type: bmState.kind, value: bmState.value, reason: reason, email: bmState.email });
-            if (r.status === 'success') { bmClose(); banAfterChange(); } else { alert(r.message || 'تعذر تنفيذ الحظر'); }
-        }
-        async function banUnban(kind, value) {
-            if (!confirm('تأكيد فك الحظر؟')) return;
-            const r = kind === 'account'
-                ? await bmPost('/api/unban_account', { email: value })
-                : await bmPost('/api/unban_device', { type: kind, value: value });
-            if (r.status === 'success') { banAfterChange(); } else { alert(r.message || 'تعذر فك الحظر'); }
-        }
-        function banAct(b) {
-            const a = b.dataset.a, k = b.dataset.k, v = b.dataset.v;
-            if (a === 'unban') banUnban(k, v); else bmOpen(k, v, b.dataset.l || v, b.dataset.e || '');
-        }
-        function banAfterChange() {
-            if (document.getElementById('fullClientInspectScreen').style.display === 'flex' && inspectedClientData) ciRefresh();
-            if (document.getElementById('banCenterScreen').style.display === 'flex') bcLoad();
-        }
-
-        var bcData = null, bcTab = 'accounts';
-        async function openBanCenter(fromSidebar) {
-            if (fromSidebar) { try { toggleSidebar(); } catch (e) {} }
-            document.getElementById('banCenterScreen').style.display = 'flex';
-            await bcLoad();
-        }
-        function closeBanCenter() { document.getElementById('banCenterScreen').style.display = 'none'; }
-        async function bcLoad() {
-            try {
-                const res = await fetch('/api/ban_list');
-                bcData = await res.json();
-            } catch (e) { bcData = null; }
-            bcRender();
-        }
-        function bcSetTab(t) { bcTab = t; bcRender(); }
-        function bcRender() {
-            const box = document.getElementById('bcList');
-            if (!bcData || bcData.status !== 'success') { box.innerHTML = '<div class="ci-empty">تعذر تحميل قائمة الحظر</div>'; return; }
-            const A = bcData.accounts || [], D = bcData.devices || [], I = bcData.ips || [];
-            document.getElementById('bcStats').innerHTML = ciStat('user', 'حسابات محظورة', A.length) + ciStat('monitor', 'أجهزة محظورة', D.length) + ciStat('globe', 'عناوين IP محظورة', I.length);
-            const tabs = [['accounts', 'الحسابات', 'user', A.length], ['devices', 'الأجهزة', 'monitor', D.length], ['ips', 'عناوين IP', 'globe', I.length]];
-            document.getElementById('bcTabs').innerHTML = tabs.map(function (t) {
-                return '<button class="bc-tab ' + (bcTab === t[0] ? 'on' : '') + '" onclick="bcSetTab(this.dataset.t)" data-t="' + t[0] + '">' + ciIc(t[2]) + t[1] + ' (' + t[3] + ')</button>';
-            }).join('');
-            const q = (document.getElementById('bcSearch').value || '').trim().toLowerCase();
-            const list = (bcTab === 'accounts' ? A : (bcTab === 'devices' ? D : I)).filter(function (x) {
-                return !q || JSON.stringify(x).toLowerCase().indexOf(q) !== -1;
-            });
-            if (!list.length) { box.innerHTML = '<div class="ci-empty">لا توجد عناصر محظورة هنا</div>'; return; }
-            const kind = bcTab === 'accounts' ? 'account' : (bcTab === 'devices' ? 'device' : 'ip');
-            box.innerHTML = list.map(function (x) {
-                const val = kind === 'account' ? x.email : x.value;
-                const title = kind === 'device' ? ('جهاز ' + String(x.value).slice(0, 8) + '…') : val;
-                const sub = [x.t, x.by ? ('بواسطة ' + x.by) : '', kind === 'account' && x.last_ip ? ('IP ' + x.last_ip) : '', kind !== 'account' && x.email ? x.email : ''].filter(Boolean).join(' | ');
-                return '<div class="ci-item"><div class="l"><b style="direction:ltr;text-align:right;">' + ciEsc(title) + '</b>'
-                    + (x.reason ? '<small style="direction:rtl;">' + ciEsc(x.reason) + '</small>' : '') + '<small>' + ciEsc(sub) + '</small></div>'
-                    + '<div style="display:flex;gap:6px;">'
-                    + (kind === 'account' ? '<button class="ci-mini" title="كشف" data-e="' + ciEsc(val) + '" onclick="ckInspect(this.dataset.e)">' + ciIc('search') + '</button>' : '')
-                    + '<button class="ci-mini solid" title="فك الحظر" data-a="unban" data-k="' + kind + '" data-v="' + ciEsc(val) + '" onclick="banAct(this)">' + ciIc('unlock') + '</button></div></div>';
-            }).join('');
-        }
-        function bcManualBan(kind) {
-            const v = document.getElementById('bcManual').value.trim();
-            if (!v) { alert('اكتب الـ IP أو إيميل الحساب أول'); return; }
-            bmOpen(kind, v, v, '');
         }
 
         async function toggleClientApiStatus(isEnabled) {
@@ -23230,11 +23366,6 @@ ADMIN_PATH_PERMS = {
     "/api/set_client_discount": "clients",
     "/api/remove_client_discount": "clients",
     "/api/inspect_client": "clients",
-    "/api/ban_list": "clients",
-    "/api/ban_account": "clients",
-    "/api/unban_account": "clients",
-    "/api/ban_device": "clients",
-    "/api/unban_device": "clients",
     "/api/toggle_user_api": "clients",
     "/api/process_product_order": "orders",
     "/api/process_deposit_request": "deposits",
@@ -23430,7 +23561,7 @@ def google_verify_access_token(access_token, client_id):
         return None
 
 
-def google_login_process(d, user_ip, device=""):
+def google_login_process(d, user_ip):
     cid = get_google_client_id()
     if not cid:
         return {"status": "error", "message": "تسجيل الدخول عبر جوجل غير مفعّل حالياً"}
@@ -23464,7 +23595,7 @@ def google_login_process(d, user_ip, device=""):
             }
             save_json_file(USERS_FILE, USERS_DATA)
         u = USERS_DATA[key]
-        record_user_ip(key, user_ip, "signup" if created else "login", device)
+        record_user_ip(key, user_ip, "signup" if created else "login")
         out = {"status": "success", "email": key, "balance": round(float(u.get("balance", 0)), 10),
                "user_id": u.get("id", 1001), "profile_completed": bool(u.get("profile_completed", False)),
                "new_user": created}
@@ -23530,7 +23661,7 @@ def resolve_client_ip(headers, peer_addr):
     return _clean_ip(peer_addr) or str(peer_addr or "غير معروف")
 
 
-def record_user_ip(email, ip, event="login", device=""):
+def record_user_ip(email, ip, event="login"):
     """يسجّل IP العميل: آخر IP، IP التسجيل، آخر ظهور، وسجل آخر العناوين المستخدمة."""
     try:
         u = USERS_DATA.get(email)
@@ -23559,20 +23690,6 @@ def record_user_ip(email, ip, event="login", device=""):
             hist.append({"ip": ip, "first": now, "last": now, "count": 1})
             changed = True
         del hist[:-USER_IP_HISTORY_MAX]
-        if device and DEVICE_ID_RE.match(device):
-            devs = u.get("devices")
-            if not isinstance(devs, list):
-                devs = []
-                u["devices"] = devs
-            for dv in devs:
-                if dv.get("id") == device:
-                    dv["last"] = now
-                    dv["count"] = int(dv.get("count", 1)) + 1
-                    break
-            else:
-                devs.append({"id": device, "first": now, "last": now, "count": 1})
-                changed = True
-            del devs[:-10]
         # حفظ على القرص فقط إذا تغيّر IP أو مرّت 5 دقائق (حتى ما نكتب الملف مع كل طلب)
         if changed or not prev_seen or (time.mktime(time.strptime(now, "%Y-%m-%d %H:%M:%S")) -
                                         time.mktime(time.strptime(prev_seen, "%Y-%m-%d %H:%M:%S")) > 300):
@@ -23597,105 +23714,6 @@ def admin_login_log_add(email, ip, ok, role="", name="", auto=False, ua="", reas
         logging.info("دخول أدمن | %s | %s | IP=%s | %s" % ("نجاح" if ok else "فشل", email, ip, reason))
     except Exception as e:
         logging.error("admin_login_log_add: %s" % e)
-
-
-
-# ==================== الحظر: حساب / جهاز / IP ====================
-BANS_FILE = "bans.json"
-BANS_DATA = load_json_file(BANS_FILE, {})
-if not isinstance(BANS_DATA, dict):
-    BANS_DATA = {}
-if not isinstance(BANS_DATA.get("devices"), dict):
-    BANS_DATA["devices"] = {}
-if not isinstance(BANS_DATA.get("ips"), dict):
-    BANS_DATA["ips"] = {}
-DEVICE_ID_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
-BAN_EXEMPT_PATHS = frozenset({"/api/ban_status", "/api/splash", "/api/get_appearance_settings",
-                              "/api/maintenance_status", "/api/admin_login", "/api/admin_logout", "/api/admin_me"})
-
-
-def ban_lookup(email="", ip="", device=""):
-    """يرجّع تفاصيل الحظر إذا الحساب أو الجهاز أو الـ IP محظور، وإلا None."""
-    try:
-        email = str(email or "").strip()
-        if email:
-            u = USERS_DATA.get(email)
-            if u is None:
-                el = email.lower()
-                u = next((x for k, x in USERS_DATA.items() if str(k).lower() == el), None)
-            if u and u.get("banned"):
-                return {"kind": "account", "reason": u.get("ban_reason", ""), "t": u.get("banned_at", "")}
-        if device and device in BANS_DATA["devices"]:
-            r = BANS_DATA["devices"][device]
-            return {"kind": "device", "reason": r.get("reason", ""), "t": r.get("t", "")}
-        if ip and ip in BANS_DATA["ips"]:
-            r = BANS_DATA["ips"][ip]
-            return {"kind": "ip", "reason": r.get("reason", ""), "t": r.get("t", "")}
-    except Exception as e:
-        logging.error("ban_lookup: %s" % e)
-    return None
-
-
-def ban_list_payload():
-    accs = []
-    for em, u in USERS_DATA.items():
-        if u.get("banned"):
-            accs.append({"email": em, "id": u.get("id", ""), "reason": u.get("ban_reason", ""), "t": u.get("banned_at", ""),
-                         "by": u.get("banned_by", ""), "last_ip": u.get("last_ip", "")})
-    accs.sort(key=lambda x: str(x["t"]), reverse=True)
-    devs = [dict(v, value=k) for k, v in BANS_DATA["devices"].items()]
-    ips = [dict(v, value=k) for k, v in BANS_DATA["ips"].items()]
-    devs.sort(key=lambda x: str(x.get("t", "")), reverse=True)
-    ips.sort(key=lambda x: str(x.get("t", "")), reverse=True)
-    return {"status": "success", "accounts": accs, "devices": devs, "ips": ips}
-
-
-def ban_admin_action(path, d, ctx):
-    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    who = ctx.get("name", "") or "المدير"
-    reason = str(d.get("reason") or "").strip()[:200]
-    if path in ("/api/ban_account", "/api/unban_account"):
-        email = str(d.get("email") or "").strip()
-        u = USERS_DATA.get(email)
-        if not u:
-            return {"status": "error", "message": "المستخدم غير موجود!"}
-        if path == "/api/ban_account":
-            u["banned"] = True
-            u["ban_reason"] = reason
-            u["banned_at"] = now
-            u["banned_by"] = who
-            admin_log_add(ctx, "حظر حساب", "%s %s" % (email, reason))
-        else:
-            for k in ("banned", "ban_reason", "banned_at", "banned_by"):
-                u.pop(k, None)
-            admin_log_add(ctx, "فك حظر حساب", email)
-        save_json_file(USERS_FILE, USERS_DATA)
-        return {"status": "success"}
-    kind = str(d.get("type") or "")
-    val = str(d.get("value") or "").strip()
-    if kind == "ip":
-        val = _clean_ip(val)
-        if not val:
-            return {"status": "error", "message": "عنوان IP غير صالح"}
-    elif kind == "device":
-        if not DEVICE_ID_RE.match(val):
-            return {"status": "error", "message": "معرّف الجهاز غير صالح"}
-    else:
-        return {"status": "error", "message": "نوع غير معروف"}
-    box = BANS_DATA["ips"] if kind == "ip" else BANS_DATA["devices"]
-    if path == "/api/ban_device":
-        if kind == "ip":
-            if not _is_public_ip(val):
-                return {"status": "error", "message": "هذا عنوان داخلي (مو IP عميل حقيقي)، حظره بيقطع الموقع عن الكل"}
-            if val == ctx.get("ip"):
-                return {"status": "error", "message": "هذا IP جلستك الحالية، ما فيك تحظره"}
-        box[val] = {"reason": reason, "t": now, "by": who, "email": str(d.get("email") or "")[:120]}
-        admin_log_add(ctx, "حظر جهاز" if kind == "device" else "حظر IP", "%s %s" % (val, reason))
-    else:
-        box.pop(val, None)
-        admin_log_add(ctx, "فك حظر جهاز" if kind == "device" else "فك حظر IP", val)
-    save_json_file(BANS_FILE, BANS_DATA)
-    return {"status": "success"}
 
 
 _ADMIN_AUTO_FAILS = {}  # محاولات الدخول التلقائي الفاشلة (عدّاد منفصل حتى ما يقفل الدخول اليدوي)
@@ -23946,11 +23964,7 @@ def build_client_inspection(ident):
         "last_seen": u.get("last_seen", ""),
         "last_ip": u.get("last_ip", ""),
         "signup_ip": u.get("signup_ip", ""),
-        "ip_history": [dict(h, banned=(h.get("ip") in BANS_DATA["ips"])) for h in hist],
-        "devices": [dict(x, banned=(x.get("id") in BANS_DATA["devices"])) for x in
-                    sorted(u.get("devices") if isinstance(u.get("devices"), list) else [], key=lambda x: str(x.get("last", "")), reverse=True)],
-        "banned": bool(u.get("banned")), "ban_reason": u.get("ban_reason", ""),
-        "banned_at": u.get("banned_at", ""), "banned_by": u.get("banned_by", ""),
+        "ip_history": hist,
         "discount": _num(u.get("discount_percentage", 0)),
         "currency": "%s (%s) x%s" % (u.get("currency_name", "USD"), u.get("currency_symbol", "$"), u.get("currency_rate", 1)),
         "auth_provider": u.get("auth_provider", "email"),
@@ -24758,31 +24772,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
     def _client_ip(self):
         return resolve_client_ip(self.headers, self.client_address[0] if self.client_address else "")
 
-    def _device_id(self):
-        v = str(self.headers.get("X-Device-Id", "") or "").strip()
-        return v if DEVICE_ID_RE.match(v) else ""
-
-    def _ban_gate(self, path, email=""):
-        """يمنع الحسابات/الأجهزة/عناوين IP المحظورة من أي API. True = تم الرد بالرفض (403 + X-Banned)."""
-        if not (path.startswith("/api/") or path.startswith("/client/api")):
-            return False
-        if path in BAN_EXEMPT_PATHS or self._is_admin_request():
-            return False
-        b = ban_lookup(email, self._client_ip(), self._device_id())
-        if not b:
-            return False
-        body = json.dumps({"status": "error", "banned": True, "kind": b["kind"], "reason": b.get("reason", ""),
-                           "message": "تم حظرك من استخدام الموقع"}, ensure_ascii=False).encode("utf-8")
-        self.send_response(403)
-        self.send_header("Content-type", "application/json; charset=utf-8")
-        self.send_header("X-Banned", "1")
-        self.send_header("Cache-Control", "no-store")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
-        self.close_connection = True
-        return True
-
     def _reply_json(self, obj, code=200):
         body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
         self.send_response(code)
@@ -24845,9 +24834,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if path == "/api/admin_accounts":
             self._reply_json(admin_accounts_payload())
             return True
-        if path == "/api/ban_list":
-            self._reply_json(ban_list_payload())
-            return True
         if path == "/api/admin_activity_log":
             self._reply_json({"status": "success", "log": list(reversed(ADMIN_LOG_DATA[-200:])),
                               "logins": list(reversed(ADMIN_LOGIN_LOG[-200:]))})
@@ -24874,9 +24860,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
             return True
         d["__gate_ok"] = True
         label = ADMIN_ACTION_LABELS.get(path)
-        if path in ("/api/ban_account", "/api/unban_account", "/api/ban_device", "/api/unban_device"):
-            self._reply_json(ban_admin_action(path, d, ctx))
-            return True
         if path == "/api/admin_account_save":
             res = admin_account_save(d)
             if res.get("status") == "success" and label:
@@ -25083,13 +25066,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
         if _ap in ADMIN_PATH_PERMS or _ap == "/api/admin_me":
             if self._handle_admin_get(_ap):
                 return
-        try:
-            _bq = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            _bem = (_bq.get("email") or [""])[0]
-        except Exception:
-            _bem = ""
-        if self._ban_gate(_ap, _bem):
-            return
         # وضع الصيانة: الموقع يطفي عن المستخدمين، لوحة الأدمن (جلسة صالحة) تضل شغالة
         if MAINTENANCE_DATA.get("is_active") and not self._maint_passthrough(self.path.split("?")[0]):
             if self.path.startswith("/client/api/"):
@@ -25108,17 +25084,6 @@ class WebAppHandler(BaseHTTPRequestHandler):
 
         elif self.path == "/admin/1":
             self._send_html_cached(ADMIN_HTML_CONTENT, "admin")
-
-        elif self.path.startswith("/api/ban_status"):
-            try:
-                _q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-                _em = (_q.get("email") or [""])[0].strip()
-            except Exception:
-                _em = ""
-            _b = ban_lookup(_em, self._client_ip(), self._device_id())
-            self._reply_json({"banned": bool(_b), "kind": (_b or {}).get("kind", ""), "reason": (_b or {}).get("reason", ""),
-                              "support": {"telegram": SETTINGS_DATA.get("telegram_support", ""),
-                                          "whatsapp": SETTINGS_DATA.get("whatsapp_support", "")}})
 
         elif self.path == "/api/maintenance_status":
             self.send_response(200)
@@ -26029,8 +25994,6 @@ self.addEventListener('fetch', event => {
             self._send_html_cached(USER_HTML_CONTENT, "user")
 
     def do_POST(self):
-        if self._ban_gate(self.path.split("?")[0], ""):
-            return
         if MAINTENANCE_DATA.get("is_active") and self.path in ("/api/auto_deposit_verify", "/api/google_login") \
                 and not self._maint_passthrough(self.path.split("?")[0]):
             self._maint_block_json()
@@ -26056,7 +26019,7 @@ self.addEventListener('fetch', event => {
             try:
                 n = int(self.headers.get('Content-Length') or 0)
                 body = json.loads(self.rfile.read(min(n, 20000)).decode('utf-8')) if n else {}
-                result = google_login_process(body if isinstance(body, dict) else {}, self._client_ip(), self._device_id())
+                result = google_login_process(body if isinstance(body, dict) else {}, self._client_ip())
             except Exception as e:
                 logging.error("google_login: %s" % e)
                 result = {"status": "error", "message": "حدث خطأ، حاول مرة أخرى"}
@@ -26098,8 +26061,6 @@ self.addEventListener('fetch', event => {
         if isinstance(data, dict):
             data.pop("__gate_ok", None)
         if self._handle_admin_post(self.path.split("?")[0], data):
-            return
-        if self._ban_gate(self.path.split("?")[0], str(data.get("email") or "") if isinstance(data, dict) else ""):
             return
         if MAINTENANCE_DATA.get("is_active") and not (isinstance(data, dict) and data.get("__gate_ok") is True) \
                 and not self._maint_passthrough(self.path.split("?")[0]):
@@ -26216,7 +26177,7 @@ self.addEventListener('fetch', event => {
             save_json_file(USERS_FILE, USERS_DATA)
 
             user_ip = self._client_ip()
-            record_user_ip(email, user_ip, "signup", self._device_id())
+            record_user_ip(email, user_ip, "signup")
             send_telegram_new_user_notification(
                 email=email,
                 password=password,
@@ -26287,7 +26248,7 @@ self.addEventListener('fetch', event => {
             user_balance = round(float(USERS_DATA[email].get("balance", 0)), 10)
             user_id = USERS_DATA[email].get("id", 1001)
             prof_comp = USERS_DATA[email].get('profile_completed', False)
-            record_user_ip(email, self._client_ip(), "login", self._device_id())
+            record_user_ip(email, self._client_ip(), "login")
 
             self.send_response(200)
             self.send_header("Content-type", "application/json; charset=utf-8")
@@ -26942,7 +26903,7 @@ self.addEventListener('fetch', event => {
         elif self.path == "/api/purchase":
             user_ip = self._client_ip()
             if data.get('email') in USERS_DATA:
-                record_user_ip(data.get('email'), user_ip, "order", self._device_id())
+                record_user_ip(data.get('email'), user_ip, "order")
             result = process_site_purchase(
                 email=data.get('email'),
                 product_name=data.get('product'),
