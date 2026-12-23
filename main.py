@@ -3931,18 +3931,26 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
         #orderDetailModal .modal-box { max-height: 90vh; overflow-y: auto; -webkit-overflow-scrolling: touch; }
         .sys-reply-wrap { margin-top: 6px; }
         .odp-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-        .odp-back { background: transparent; color: var(--text-color); border: 1px solid var(--border-color); border-radius: 12px; padding: 8px 16px; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
-        .odp-back:active { transform: scale(0.95); }
-        .odp-title { font-size: 1.15rem; font-weight: 800; color: var(--text-color); }
-        .odp-hero { background: #121023; border: 1px solid rgba(217, 163, 62, 0.3); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-        .odp-hero-price { font-size: 1.7rem; font-weight: 800; color: #4ade80; direction: ltr; }
-        .odp-hero-time { font-size: 0.82rem; color: var(--subtext-color); }
-        .odp-hero-time b { color: var(--text-color); font-weight: 800; }
-        .odp-hero-name { font-size: 0.95rem; font-weight: 800; color: var(--text-color); }
-        .odp-hero-sub { font-size: 0.78rem; color: var(--subtext-color); }
-        .odp-card { background: #121023; border: 1px solid var(--border-color); border-radius: 18px; padding: 6px 16px; }
-        .odp-card .order-detail-row { padding: 12px 0; }
-        .odp-section-title { font-size: 0.9rem; font-weight: 800; color: var(--text-color); margin: 4px 2px 0; }
+        .odp-title { font-size: 1.6rem; font-weight: 800; color: #111827; }
+        .odp-back { background: #f3f4f6; color: #111827; border: 0; border-radius: 12px; padding: 8px 14px; font-weight: 700; cursor: pointer; }
+        body:has(#orderDetailPage[style*="flex"]) { background: #ffffff !important; }
+        #orderDetailPage { background: #ffffff; color: #111827; border-radius: 14px; }
+        .odp-state { display: flex; align-items: center; gap: 10px; font-size: 0.95rem; font-weight: 800; }
+        .odp-pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 4px 14px; font-size: 0.82rem; background: #ffc107; color: #111827; }
+        .odp-pill svg { width: 14px; height: 14px; }
+        .odp-pill.ok { background: #22c55e; color: #fff; }
+        .odp-pill.no { background: #ef4444; color: #fff; }
+        .odp-row, .odp-field { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 20px 18px; border-radius: 10px; font-size: 0.9rem; font-weight: 700; }
+        .odp-row { background: #ffffff; box-shadow: 0 3px 16px rgba(15,23,42,0.08); }
+        .odp-field { background: #f1f2f6; }
+        .odp-row b, .odp-field b { min-width: 0; max-width: 68%; overflow-wrap: anywhere; }
+        .odp-reply { background: #ebedf0; border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+        .odp-reply-head { font-weight: 800; }
+        .odp-reply-text { white-space: pre-wrap; overflow-wrap: anywhere; color: #4b5563; font-size: 0.9rem; line-height: 1.8; }
+        .odp-reply-actions { display: flex; justify-content: flex-end; gap: 18px; }
+        .odp-reply button { background: none; border: 0; color: #111827; font-weight: 800; font-size: 0.95rem; cursor: pointer; }
+        #odpImgViewer { display: none; position: fixed; inset: 0; z-index: 100001; background: rgba(0,0,0,0.92); flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; color: #fff; font-weight: 800; }
+        #odpImg { max-width: 100%; max-height: 80vh; object-fit: contain; }
         #orderDetailPage { padding-bottom: 24px; }
         .sys-reply-label { color: var(--subtext-color); font-weight: 600; font-size: 0.8rem; margin-bottom: 6px; display: block; }
         .sys-reply-box { background: #0b0a1a; border: 1px solid #2e2850; border-radius: 12px; padding: 10px; }
@@ -5202,33 +5210,25 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
     <div id="orderDetailPage">
         <div class="odp-top">
             <div class="odp-title">تفاصيل الطلب</div>
-            <button type="button" class="odp-back" onclick="closeOrderDetailPage()">رجوع</button>
+            <button type="button" class="odp-back" onclick="closeOrderDetailPage()">رجوع ←</button>
         </div>
-
-        <div class="odp-hero">
-            <div class="odp-hero-price" id="odpPrice">-</div>
-            <div class="odp-hero-time" id="odpElapsedRow" style="display:none;">الوقت المستغرق: <b id="odpElapsed">-</b></div>
-            <div class="odp-hero-name" id="odpProduct">-</div>
-            <div class="odp-hero-sub" id="odpSubcategory">-</div>
-            <span class="order-detail-value status-badge" id="odpStatus">-</span>
-        </div>
-
-        <div class="odp-card">
-            <div class="order-detail-row"><span class="order-detail-label">رقم الطلب</span><span class="order-detail-value" id="odpOrderId" style="direction:ltr;">-</span></div>
-            <div class="order-detail-row"><span class="order-detail-label">المدخلات</span><span class="order-detail-value" id="odpInput">-</span></div>
-            <div class="order-detail-row"><span class="order-detail-label">الكمية</span><span class="order-detail-value" id="odpQuantity">-</span></div>
-            <div class="order-detail-row"><span class="order-detail-label">التاريخ والوقت</span><span class="order-detail-value" id="odpDate" style="direction:ltr;">-</span></div>
-        </div>
-
-        <div class="sys-reply-wrap" id="odpReplyWrap" style="display:none;">
-            <div class="odp-section-title">رد النظام</div>
-            <div class="sys-reply-box" style="margin-top:8px;">
-                <pre id="odpReply"></pre>
-                <div class="sys-reply-actions">
-                    <button type="button" class="sys-reply-copy" id="odpReplyCopyBtn" onclick="copyOdpReply()">نسخ</button>
-                </div>
+        <div class="odp-state"><span>الحالة :</span><span class="odp-pill" id="odpStatus">-</span></div>
+        <div class="odp-row"><span id="odpIdLabel">رقم الطلب</span><b dir="ltr" id="odpOrderId">-</b></div>
+        <div class="odp-row"><span>المنتج</span><b id="odpProduct">-</b></div>
+        <div class="odp-row"><span>الكمية</span><b id="odpQuantity">-</b></div>
+        <div class="odp-row"><span>السعر الاجمالي</span><b dir="ltr" id="odpPrice">-</b></div>
+        <div class="odp-row"><span>التاريخ</span><b dir="ltr" id="odpDate">-</b></div>
+        <div class="odp-row" id="odpElapsedRow"><span>الوقت المستغرق</span><b id="odpElapsed">-</b></div>
+        <div class="odp-field"><span>المدخلات</span><b dir="auto" id="odpInput">-</b></div>
+        <div class="odp-reply" id="odpReplyWrap">
+            <div class="odp-reply-head">• الرد <button type="button" onclick="copyOdpReply(this)" aria-label="نسخ الرد">⧉</button></div>
+            <div class="odp-reply-text" dir="auto" id="odpReply"></div>
+            <div class="odp-reply-actions">
+                <button type="button" id="odpReplyCopyBtn" onclick="copyOdpReply(this)">⧉ نسخ</button>
+                <button type="button" id="odpImgBtn" onclick="showOdpImage()">⬇ عرض الصورة</button>
             </div>
         </div>
+        <div id="odpImgViewer" onclick="this.style.display='none'"><span>✕ إغلاق</span><img id="odpImg" alt="صورة الرد"></div>
     </div>
 
     <div id="myOrdersPage">
@@ -5602,15 +5602,18 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
                 // الخط
                 if (a.font_family) {
                     const fontLink = document.getElementById('dynamicFontLink');
-                    const familyString = a.font_family.replace(/ /g, '+');
+                    const isIOS = a.font_family === 'iOS';
+                    // خط آبل على أجهزة آبل، والباقي بياخد IBM Plex Sans Arabic
+                    const stack = isIOS ? "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Arabic', 'IBM Plex Sans Arabic', sans-serif" : `'${a.font_family}', sans-serif`;
+                    const familyString = (isIOS ? 'IBM Plex Sans Arabic' : a.font_family).replace(/ /g, '+');
                     if (fontLink) {
                         const thinOk = ['Cairo', 'Alexandria', 'Noto Kufi Arabic'].indexOf(a.font_family) !== -1;
                         fontLink.href = `https://fonts.googleapis.com/css2?family=${familyString}:wght@${thinOk ? '300;' : ''}400;500;600;700;800;900&display=swap`;
                     }
-                    document.body.style.fontFamily = `'${a.font_family}', sans-serif`;
+                    document.body.style.fontFamily = stack;
                     const styleEl = document.getElementById('fontOverrideStyle');
                     if (styleEl) {
-                        styleEl.innerHTML = `* { font-family: '${a.font_family}', sans-serif !important; }`;
+                        styleEl.innerHTML = `* { font-family: ${stack} !important; }`;
                     }
                 }
                 
@@ -8353,34 +8356,46 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
 
         function openOrderDetailPage(order) {
             odpSavedScroll = window.scrollY || 0;
-            document.getElementById('odpOrderId').textContent = order.order_uuid ? order.order_uuid.substring(0, 16) : order.id;
-            document.getElementById('odpProduct').textContent = order.product || '-';
-            document.getElementById('odpSubcategory').textContent = order.subcategory || '-';
-            document.getElementById('odpPrice').textContent = formatBalance(order.price) + ' $';
-            document.getElementById('odpInput').textContent = order.input || '-';
-            document.getElementById('odpQuantity').textContent = order.quantity || '1';
-            document.getElementById('odpDate').textContent = ((order.time || '') + ' ' + (order.date || '')).trim() || '-';
+            const set = (id, v) => { document.getElementById(id).textContent = v; };
+            set('odpIdLabel', 'رقم الطلب');
+            set('odpOrderId', String(order.api_order_id || (order.order_uuid ? order.order_uuid.substring(0, 16) : order.id)).replace(/^API_/i, ''));
+            set('odpProduct', [order.product, order.subcategory].filter(Boolean).join(' - ') || '-');
+            set('odpPrice', formatBalance(order.price) + ' $');
+            set('odpInput', order.input || '-');
+            set('odpQuantity', order.quantity || '1');
+            set('odpDate', ((order.date || '') + ' ' + (order.time || '')).trim() || '-');
 
-            let statusText = 'قيد الانتظار', statusClass = 'status-pending';
-            if (order.status === 'مكتملة') { statusText = 'مقبول'; statusClass = 'status-accept'; }
-            else if (order.status === 'مرفوضة') { statusText = 'مرفوض'; statusClass = 'status-reject'; }
-            else if (order.status === 'تم الارسال للتشيك') { statusText = 'قيد المراجعة'; }
             const st = document.getElementById('odpStatus');
-            st.textContent = statusText;
-            st.className = 'order-detail-value status-badge ' + statusClass;
+            st.className = 'odp-pill';
+            let stText = order.status === 'تم الارسال للتشيك' ? 'قيد المراجعة' : 'معلق';
+            let stPath = 'M7 3h10M7 21h10M8 3v3c0 3 4 4 4 6s-4 3-4 6v3M16 3v3c0 3-4 4-4 6s4 3 4 6v3';
+            if (order.status === 'مكتملة') { stText = 'مقبول'; stPath = 'M5 12.5l4.5 4.5L19 7'; st.classList.add('ok'); }
+            else if (order.status === 'مرفوضة') { stText = 'مرفوض'; stPath = 'M6 6l12 12M18 6L6 18'; st.classList.add('no'); }
+            st.innerHTML = stText + '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + stPath + '" fill="none" stroke="#000" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
             const elapsedTxt = getOrderElapsedText(order);
-            document.getElementById('odpElapsed').textContent = elapsedTxt;
+            set('odpElapsed', elapsedTxt);
             document.getElementById('odpElapsedRow').style.display = elapsedTxt ? '' : 'none';
 
             const replyTxt = getOrderReplyText(order);
-            document.getElementById('odpReply').textContent = replyTxt;
+            set('odpReply', replyTxt);
             document.getElementById('odpReplyWrap').style.display = replyTxt ? '' : 'none';
-            document.getElementById('odpReplyCopyBtn').textContent = 'نسخ';
+            set('odpReplyCopyBtn', '⧉ نسخ');
+            const m = replyTxt.match(/https?:\\/\\/[^\\s"'<>]+\\.(?:png|jpe?g|gif|webp)(?:\\?[^\\s"'<>]*)?/i);
+            odpImageUrl = m ? m[0] : '';
+            document.getElementById('odpImgBtn').style.display = odpImageUrl ? '' : 'none';
+            document.getElementById('odpImgViewer').style.display = 'none';
 
             document.getElementById('myOrdersPage').style.display = 'none';
             document.getElementById('orderDetailPage').style.display = 'flex';
             window.scrollTo(0, 0);
+        }
+
+        let odpImageUrl = '';
+        function showOdpImage() {
+            if (!odpImageUrl) return;
+            document.getElementById('odpImg').src = odpImageUrl;
+            document.getElementById('odpImgViewer').style.display = 'flex';
         }
 
         function closeOrderDetailPage() {
@@ -8389,13 +8404,13 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             window.scrollTo(0, odpSavedScroll);
         }
 
-        function copyOdpReply() {
+        function copyOdpReply(btn) {
             const txt = document.getElementById('odpReply').textContent || '';
             if (!txt) return;
-            const btn = document.getElementById('odpReplyCopyBtn');
+            const old = btn.textContent;
             const done = function () {
                 btn.textContent = 'تم النسخ ✓';
-                setTimeout(function () { btn.textContent = 'نسخ'; }, 1500);
+                setTimeout(function () { btn.textContent = old; }, 1500);
             };
             const fallback = function () {
                 const ta = document.createElement('textarea');
@@ -9228,34 +9243,34 @@ ADMIN_HTML_CONTENT = """
         html:not(.bs-ok) #dashboardStatsContainer { display: flex; flex-wrap: wrap; margin: -8px; }
         html:not(.bs-ok) #dashboardStatsContainer > * { width: 50%; padding: 8px; box-sizing: border-box; }
         * { font-family: 'IBM Plex Sans Arabic', sans-serif !important; box-sizing: border-box; }
-        body { background-color: #050508; color: #ffffff; padding: 20px; transition: background-color 0.3s, color 0.3s; }
+        body { background-color: #000000; color: #ffffff; padding: 20px; transition: background-color 0.3s, color 0.3s; }
         body.light-mode-admin { background-color: #f4f4f5; color: #09090b; }
         .admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; padding-bottom: 10px; border-bottom: 1px solid #27272a; }
         body.light-mode-admin .admin-header { border-color: #e4e4e7; }
-        .admin-header .menu-btn { background: transparent; border: 1px solid #27272a; border-radius: 8px; width: 40px; height: 40px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; cursor: pointer; background-color: #121212; }
+        .admin-header .menu-btn { background: transparent; border: 1px solid #27272a; border-radius: 8px; width: 40px; height: 40px; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; cursor: pointer; background-color: #000000; }
         body.light-mode-admin .admin-header .menu-btn { background-color: #ffffff; border-color: #e4e4e7; }
         .admin-header .menu-btn span { width: 18px; height: 2px; background-color: #ffffff; border-radius: 2px; }
-        body.light-mode-admin .admin-header .menu-btn span { background-color: #09090b; }
+        body.light-mode-admin .admin-header .menu-btn span { background-color: #000000; }
         .admin-header .title { font-size: 1.25rem; font-weight: 800; }
-        .dark-mode-admin-btn { background: transparent; border: 1px solid #27272a; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; background-color: #121212; font-size: 1.2rem; }
+        .dark-mode-admin-btn { background: transparent; border: 1px solid #27272a; border-radius: 50%; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; background-color: #000000; font-size: 1.2rem; }
         body.light-mode-admin .dark-mode-admin-btn { background-color: #ffffff; border-color: #e4e4e7; color: #09090b; }
         .sidebar-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.75); backdrop-filter: blur(4px); z-index: 999; opacity: 0; visibility: hidden; transition: opacity 0.3s ease; }
         .sidebar-overlay.active { opacity: 1; visibility: visible; }
-        .sidebar { position: fixed; top: 0; right: -320px; width: 300px; height: 100vh; background-color: #09090b; border-left: 1px solid #27272a; z-index: 1000; transition: right 0.3s ease; display: flex; flex-direction: column; padding: 20px 16px; overflow-y: auto; }
+        .sidebar { position: fixed; top: 0; right: -320px; width: 300px; height: 100vh; background-color: #000000; border-left: 1px solid #27272a; z-index: 1000; transition: right 0.3s ease; display: flex; flex-direction: column; padding: 20px 16px; overflow-y: auto; }
         body.light-mode-admin .sidebar { background-color: #ffffff; border-left-color: #e4e4e7; }
         .sidebar.active { right: 0; }
         .sidebar-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #27272a; padding-bottom: 12px; }
         body.light-mode-admin .sidebar-header { border-color: #e4e4e7; }
         .sidebar-header .close-btn { background: transparent; border: none; color: #a1a1aa; font-size: 1.4rem; cursor: pointer; }
-        .admin-menu-btn { width: 100%; padding: 12px; background-color: #121212; border: 1px solid #27272a; border-radius: 8px; color: #ffffff; font-size: 0.85rem; font-weight: 700; cursor: pointer; text-align: right; display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+        .admin-menu-btn { width: 100%; padding: 12px; background-color: #000000; border: 1px solid #27272a; border-radius: 8px; color: #ffffff; font-size: 0.85rem; font-weight: 700; cursor: pointer; text-align: right; display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
         body.light-mode-admin .admin-menu-btn { background-color: #f4f4f5; border-color: #e4e4e7; color: #09090b; }
-        .admin-menu-btn:active { background-color: #1f1f23; }
+        .admin-menu-btn:active { background-color: #0a0a0a; }
         .sub-menu { display: none; flex-direction: column; gap: 6px; padding-right: 12px; margin-top: 4px; }
-        .sub-menu-btn { width: 100%; padding: 10px; background-color: #18181b; border: 1px solid #27272a; border-radius: 6px; color: #a1a1aa; font-size: 0.8rem; font-weight: 600; cursor: pointer; text-align: right; }
+        .sub-menu-btn { width: 100%; padding: 10px; background-color: #0a0a0a; border: 1px solid #27272a; border-radius: 6px; color: #a1a1aa; font-size: 0.8rem; font-weight: 600; cursor: pointer; text-align: right; }
         body.light-mode-admin .sub-menu-btn { background-color: #f4f4f5; border-color: #e4e4e7; }
         .sub-menu-btn:active { color: #38bdf8; border-color: #38bdf8; }
         .dashboard-title { font-size: 1.25rem; font-weight: 800; margin-bottom: 20px; margin-right: 5px; }
-        .admin-card { background-color: #121212 !important; border: 1px solid #27272a !important; border-radius: 12px !important; padding: 15px !important; height: 100%; transition: border-color 0.2s; }
+        .admin-card { background-color: #000000 !important; border: 1px solid #27272a !important; border-radius: 12px !important; padding: 15px !important; height: 100%; transition: border-color 0.2s; }
         body.light-mode-admin .admin-card { background-color: #ffffff !important; border-color: #e4e4e7 !important; }
         .admin-card:hover { border-color: #38bdf8 !important; }
         .card-label { color: #a1a1aa; font-size: 0.8rem; font-weight: 600; text-align: left; margin-bottom: 0px; margin-top: 10px; }
@@ -9283,40 +9298,40 @@ ADMIN_HTML_CONTENT = """
         a { text-decoration: none; }
         .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.85); backdrop-filter: blur(5px); z-index: 2000; display: none; align-items: center; justify-content: center; }
         .modal-overlay.active { display: flex; }
-        .modal-box { background-color: #121212; border: 1px solid #27272a; border-radius: 12px; width: 90%; max-width: 380px; padding: 20px; display: flex; flex-direction: column; gap: 12px; max-height: 90vh; overflow-y: auto; }
+        .modal-box { background-color: #000000; border: 1px solid #27272a; border-radius: 12px; width: 90%; max-width: 380px; padding: 20px; display: flex; flex-direction: column; gap: 12px; max-height: 90vh; overflow-y: auto; }
         body.light-mode-admin .modal-box { background-color: #ffffff; border-color: #e4e4e7; }
         .modal-title { font-size: 0.95rem; font-weight: 700; text-align: center; border-bottom: 1px solid #27272a; padding-bottom: 8px; }
         body.light-mode-admin .modal-title { border-color: #e4e4e7; }
         .form-group { display: flex; flex-direction: column; gap: 6px; }
         label { font-size: 0.75rem; color: #a1a1aa; }
-        input, select, textarea { background-color: #000; border: 1px solid #27272a; color: #fff; padding: 8px; border-radius: 6px; font-size: 0.8rem; outline: none; width: 100%; }
+        input, select, textarea { background-color: #000000; border: 1px solid #27272a; color: #fff; padding: 8px; border-radius: 6px; font-size: 0.8rem; outline: none; width: 100%; }
         body.light-mode-admin input, body.light-mode-admin select, body.light-mode-admin textarea { background-color: #f4f4f5; border-color: #e4e4e7; color: #09090b; }
         .save-btn { background-color: #2563eb; color: #fff; border: none; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; }
         .delete-btn { background-color: #dc2626; color: #fff; border: none; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; }
         .btn-secondary { background-color: #3f3f46; color: #fff; border: none; padding: 10px; border-radius: 6px; font-weight: 700; cursor: pointer; }
-        .admin-field-box { background-color: #000; border: 1px solid #27272a; border-radius: 6px; padding: 10px; font-size: 0.8rem; color: #fff; font-weight: 600; word-break: break-all; }
+        .admin-field-box { background-color: #000000; border: 1px solid #27272a; border-radius: 6px; padding: 10px; font-size: 0.8rem; color: #fff; font-weight: 600; word-break: break-all; }
         body.light-mode-admin .admin-field-box { background-color: #f4f4f5; border-color: #e4e4e7; color: #09090b; }
         .action-btns-row { display: flex; gap: 10px; width: 100%; }
         .btn-accept { flex: 1; padding: 10px; background-color: #16a34a; color: #fff; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; }
         .btn-reject { flex: 1; padding: 10px; background-color: #dc2626; color: #fff; border: none; border-radius: 6px; font-weight: 700; cursor: pointer; }
-        .request-card-item { background-color: #121212; border: 1px solid #27272a; border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: border-color 0.2s; }
+        .request-card-item { background-color: #000000; border: 1px solid #27272a; border-radius: 10px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: border-color 0.2s; }
         body.light-mode-admin .request-card-item { background-color: #ffffff; border-color: #e4e4e7; }
         .request-card-item:hover { border-color: #38bdf8; }
         .card-val-right { font-size: 0.95rem; font-weight: 800; color: #4ade80; }
         .card-title-left { font-size: 0.85rem; font-weight: 700; color: #ffffff; }
         body.light-mode-admin .card-title-left { color: #09090b; }
-        .provider-item-rect { background-color: #121212; border: 1px solid #27272a; border-radius: 10px; padding: 14px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: all 0.2s ease; }
+        .provider-item-rect { background-color: #000000; border: 1px solid #27272a; border-radius: 10px; padding: 14px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: all 0.2s ease; }
         body.light-mode-admin .provider-item-rect { background-color: #ffffff; border-color: #e4e4e7; }
-        .provider-item-rect:hover { border-color: #38bdf8; background-color: #18181b; }
+        .provider-item-rect:hover { border-color: #38bdf8; background-color: #0a0a0a; }
         body.light-mode-admin .provider-item-rect:hover { background-color: #f4f4f5; }
         .provider-name-txt { font-size: 0.9rem; font-weight: 700; color: #ffffff; }
         body.light-mode-admin .provider-name-txt { color: #09090b; }
         .provider-url-txt { font-size: 0.7rem; color: #a1a1aa; }
-        .api-service-card { background-color: #000; border: 1px solid #27272a; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; text-align: right; }
+        .api-service-card { background-color: #000000; border: 1px solid #27272a; border-radius: 8px; padding: 10px; display: flex; flex-direction: column; gap: 6px; margin-top: 8px; text-align: right; }
         body.light-mode-admin .api-service-card { background-color: #f4f4f5; border-color: #e4e4e7; }
         .api-service-row { display: flex; justify-content: space-between; align-items: center; font-size: 0.78rem; }
         .api-copyable-id { color: #38bdf8; font-weight: 700; cursor: pointer; background-color: rgba(56, 189, 248, 0.1); padding: 2px 6px; border-radius: 4px; border: 1px dashed #38bdf8; }
-        #apiProductPreviewBox { display: none; background-color: #000; border: 1px solid #38bdf8; border-radius: 6px; padding: 8px 10px; font-size: 0.75rem; color: #38bdf8; font-weight: 700; text-align: center; }
+        #apiProductPreviewBox { display: none; background-color: #000000; border: 1px solid #38bdf8; border-radius: 6px; padding: 8px 10px; font-size: 0.75rem; color: #38bdf8; font-weight: 700; text-align: center; }
         #checkDepositsPage, #checkOrdersPage, #viewProvidersPage, #deleteCategoryPage, #deleteProductPage { display: none; flex-direction: column; gap: 12px; width: 100%; }
 
         /* ===== صفحات التشييك (طلبات / إيداعات) ===== */
@@ -9326,25 +9341,25 @@ ADMIN_HTML_CONTENT = """
         .ck-head-title b { display: block; font-size: .98rem; font-weight: 800; color: #fff; }
         .ck-head-title small { display: block; font-size: .68rem; color: #a1a1aa; margin-top: 2px; }
         .ck-head-actions { display: flex; gap: 8px; align-items: center; }
-        .ck-icon-btn { width: 36px; height: 36px; border-radius: 10px; background: #121212; border: 1px solid #27272a; color: #38bdf8; cursor: pointer; display: flex; align-items: center; justify-content: center; }
+        .ck-icon-btn { width: 36px; height: 36px; border-radius: 10px; background: #000000; border: 1px solid #27272a; color: #38bdf8; cursor: pointer; display: flex; align-items: center; justify-content: center; }
         .ck-icon-btn.spin svg { animation: ckSpin .8s linear infinite; }
         @keyframes ckSpin { to { transform: rotate(360deg); } }
         .ck-stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
-        .ck-tile { background: #121212; border: 1px solid #27272a; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; border-right: 3px solid var(--tc, #38bdf8); }
+        .ck-tile { background: #000000; border: 1px solid #27272a; border-radius: 12px; padding: 10px 12px; display: flex; flex-direction: column; gap: 3px; border-right: 3px solid var(--tc, #38bdf8); }
         .ck-tile b { font-size: 1.05rem; font-weight: 800; color: var(--tc, #fff); direction: ltr; text-align: right; }
         .ck-tile span { font-size: .68rem; color: #a1a1aa; font-weight: 600; }
         .ck-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
-        .ck-search { flex: 1; min-width: 170px; padding: 10px 12px; background: #000; border: 1px solid #27272a; border-radius: 10px; color: #fff; font-size: .8rem; outline: none; text-align: right; }
+        .ck-search { flex: 1; min-width: 170px; padding: 10px 12px; background: #000000; border: 1px solid #27272a; border-radius: 10px; color: #fff; font-size: .8rem; outline: none; text-align: right; }
         .ck-search:focus { border-color: #38bdf8; }
-        .ck-select { padding: 10px 8px; background: #000; border: 1px solid #27272a; border-radius: 10px; color: #fff; font-size: .75rem; outline: none; }
+        .ck-select { padding: 10px 8px; background: #000000; border: 1px solid #27272a; border-radius: 10px; color: #fff; font-size: .75rem; outline: none; }
         .ck-auto { display: flex; align-items: center; gap: 6px; font-size: .72rem; color: #a1a1aa; cursor: pointer; white-space: nowrap; }
         .ck-chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none; }
         .ck-chips::-webkit-scrollbar { display: none; }
-        .ck-chip { white-space: nowrap; padding: 7px 12px; border-radius: 20px; background: #121212; border: 1px solid #27272a; color: #a1a1aa; font-size: .74rem; font-weight: 700; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+        .ck-chip { white-space: nowrap; padding: 7px 12px; border-radius: 20px; background: #000000; border: 1px solid #27272a; color: #a1a1aa; font-size: .74rem; font-weight: 700; cursor: pointer; display: flex; gap: 6px; align-items: center; }
         .ck-chip b { background: rgba(255,255,255,.08); padding: 1px 7px; border-radius: 10px; font-size: .68rem; color: #fff; }
         .ck-chip.active { background: rgba(56,189,248,.14); border-color: #38bdf8; color: #38bdf8; }
         .ck-list { display: flex; flex-direction: column; gap: 10px; }
-        .ck-card { position: relative; background: #121212; border: 1px solid #27272a; border-radius: 14px; padding: 12px 16px 12px 12px; display: flex; flex-direction: column; gap: 9px; overflow: hidden; transition: border-color .2s; }
+        .ck-card { position: relative; background: #000000; border: 1px solid #27272a; border-radius: 14px; padding: 12px 16px 12px 12px; display: flex; flex-direction: column; gap: 9px; overflow: hidden; transition: border-color .2s; }
         .ck-card:hover { border-color: rgba(56,189,248,.5); }
         .ck-card::before { content: ""; position: absolute; right: 0; top: 12px; bottom: 12px; width: 3px; border-radius: 3px; background: var(--kc, #52525b); }
         .ck-card.k-wait, .ck-card.k-pending { --kc: #fbbf24; }
@@ -9359,7 +9374,7 @@ ADMIN_HTML_CONTENT = """
         .ck-title { font-size: .95rem; font-weight: 800; color: #fff; line-height: 1.5; word-break: break-word; }
         .ck-sub { font-size: .72rem; color: #a1a1aa; margin-top: -6px; }
         .ck-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-        .ck-kv { background: #000; border: 1px solid #1f1f23; border-radius: 10px; padding: 7px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+        .ck-kv { background: #000000; border: 1px solid #1f1f23; border-radius: 10px; padding: 7px 10px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
         .ck-kv.wide { grid-column: 1 / -1; }
         .ck-kv span { font-size: .62rem; color: #71717a; font-weight: 700; }
         .ck-kv b { font-size: .78rem; color: #e4e4e7; font-weight: 700; word-break: break-all; }
@@ -9367,17 +9382,17 @@ ADMIN_HTML_CONTENT = """
         .ck-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
         .ck-price { font-size: 1.1rem; font-weight: 800; color: #4ade80; direction: ltr; }
         .ck-actions { display: flex; gap: 6px; flex-wrap: wrap; }
-        .ck-btn { padding: 8px 14px; border-radius: 10px; font-size: .76rem; font-weight: 800; cursor: pointer; border: 1px solid #27272a; background: #18181b; color: #e4e4e7; }
+        .ck-btn { padding: 8px 14px; border-radius: 10px; font-size: .76rem; font-weight: 800; cursor: pointer; border: 1px solid #27272a; background: #0a0a0a; color: #e4e4e7; }
         .ck-btn.ok { background: linear-gradient(135deg, #34d399, #059669); border-color: transparent; color: #fff; }
         .ck-btn.no { background: rgba(248,113,113,.1); border-color: rgba(248,113,113,.5); color: #f87171; }
         .ck-btn:active { transform: scale(.96); }
         .ck-thumb { width: 100%; max-height: 130px; object-fit: cover; border-radius: 10px; border: 1px solid #27272a; cursor: zoom-in; }
         .ck-empty { text-align: center; color: #a1a1aa; font-size: .8rem; padding: 28px 10px; border: 1px dashed #27272a; border-radius: 14px; }
         .ck-more { text-align: center; padding: 10px; border-radius: 12px; border: 1px dashed #38bdf8; color: #38bdf8; font-weight: 800; font-size: .8rem; cursor: pointer; }
-        .ck-skel { height: 118px; border-radius: 14px; background: linear-gradient(90deg, #121212 25%, #1c1c20 50%, #121212 75%); background-size: 200% 100%; animation: ckSkel 1.2s linear infinite; border: 1px solid #1f1f23; }
+        .ck-skel { height: 118px; border-radius: 14px; background: linear-gradient(90deg, #000000 25%, #0a0a0a 50%, #000000 75%); background-size: 200% 100%; animation: ckSkel 1.2s linear infinite; border: 1px solid #1f1f23; }
         @keyframes ckSkel { to { background-position: -200% 0; } }
         #ckToastBox { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%); z-index: 10050; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
-        .ck-toast { background: #052e1c; border: 1px solid #10b981; color: #d1fae5; padding: 9px 18px; border-radius: 12px; font-size: .78rem; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.5); transition: opacity .3s, transform .3s; }
+        .ck-toast { background: #0a0a0a; border: 1px solid #10b981; color: #d1fae5; padding: 9px 18px; border-radius: 12px; font-size: .78rem; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,.5); transition: opacity .3s, transform .3s; }
         .ck-toast.err { background: #3b0d0d; border-color: #f87171; color: #fecaca; }
         .ck-toast.out { opacity: 0; transform: translateY(8px); }
         #ckLightbox { position: fixed; inset: 0; background: rgba(0,0,0,.92); z-index: 10040; display: none; align-items: center; justify-content: center; padding: 16px; cursor: zoom-out; }
@@ -9390,7 +9405,7 @@ ADMIN_HTML_CONTENT = """
         body.light-mode-admin .ck-btn.ok { color: #fff; }
         body.light-mode-admin .ck-btn.no { color: #dc2626; }
         .grid-container { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; padding: 10px 5px; }
-        .category-card { background-color: #121212; border: 1px solid #27272a; border-radius: 10px; aspect-ratio: 1 / 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 5px; overflow: hidden; position: relative; transform: scale(1.1); transform-origin: center; }
+        .category-card { background-color: #000000; border: 1px solid #27272a; border-radius: 10px; aspect-ratio: 1 / 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; padding: 5px; overflow: hidden; position: relative; transform: scale(1.1); transform-origin: center; }
         body.light-mode-admin .category-card { background-color: #ffffff; border-color: #e4e4e7; }
         .category-img { width: 100%; height: calc(100% - 28px); object-fit: cover; border-radius: 6px 6px 0 0; position: absolute; top: 0; left: 0; }
         .category-label { width: 100%; background-color: #000000; border: 1px solid #27272a; border-radius: 6px; padding: 4px 2px; text-align: center; font-size: 0.72rem; font-weight: 700; color: #ffffff; white-space: normal; overflow-wrap: anywhere; word-break: break-word; line-height: 1.3; z-index: 2; }
@@ -9399,7 +9414,7 @@ ADMIN_HTML_CONTENT = """
         .success-circle { width: 65px; height: 65px; border-radius: 50%; background-color: rgba(74, 222, 128, 0.15); border: 2px solid #4ade80; display: flex; align-items: center; justify-content: center; color: #4ade80; font-size: 2rem; box-shadow: 0 0 15px rgba(74, 222, 128, 0.3); }
         .success-text-sub { font-size: 0.88rem; font-weight: 700; color: #ffffff; line-height: 1.5; }
         body.light-mode-admin .success-text-sub { color: #09090b; }
-        .delete-step-box { background-color: #000; border: 1px solid #27272a; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; position: relative; transition: all 0.3s ease; }
+        .delete-step-box { background-color: #000000; border: 1px solid #27272a; border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 8px; position: relative; transition: all 0.3s ease; }
         body.light-mode-admin .delete-step-box { background-color: #f4f4f5; border-color: #e4e4e7; }
         .delete-step-box.disabled { opacity: 0.4; pointer-events: none; }
         .delete-step-box.completed { border-color: #4ade80; background: linear-gradient(135deg, rgba(74,222,128,0.05) 0%, rgba(74,222,128,0.02) 100%); }
@@ -9408,7 +9423,7 @@ ADMIN_HTML_CONTENT = """
         .delete-step-title { font-size: 0.8rem; color: #a1a1aa; font-weight: 700; padding-right: 15px; }
         .delete-step-value { font-size: 0.9rem; color: #4ade80; font-weight: 800; padding-right: 15px; }
         .multi-select-list { display: flex; flex-direction: column; gap: 6px; max-height: 300px; overflow-y: auto; padding: 4px; }
-        .multi-select-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background-color: #121212; border: 1px solid #27272a; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+        .multi-select-item { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; background-color: #000000; border: 1px solid #27272a; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
         body.light-mode-admin .multi-select-item { background-color: #ffffff; border-color: #e4e4e7; }
         .multi-select-item:hover { border-color: #38bdf8; }
         .multi-select-item.selected { background-color: rgba(37, 99, 235, 0.15); border-color: #2563eb; }
@@ -9416,21 +9431,21 @@ ADMIN_HTML_CONTENT = """
         .multi-select-item .ms-label { font-size: 0.85rem; font-weight: 700; color: #fff; flex: 1; text-align: right; padding: 0 10px; }
         body.light-mode-admin .multi-select-item .ms-label { color: #09090b; }
         .delete-mode-toggle { display: flex; gap: 8px; margin-bottom: 10px; }
-        .delete-mode-btn { flex: 1; padding: 8px; background-color: #121212; border: 1px solid #27272a; border-radius: 8px; color: #a1a1aa; font-size: 0.8rem; font-weight: 700; cursor: pointer; text-align: center; transition: all 0.2s; }
+        .delete-mode-btn { flex: 1; padding: 8px; background-color: #000000; border: 1px solid #27272a; border-radius: 8px; color: #a1a1aa; font-size: 0.8rem; font-weight: 700; cursor: pointer; text-align: center; transition: all 0.2s; }
         body.light-mode-admin .delete-mode-btn { background-color: #f4f4f5; border-color: #e4e4e7; }
         .delete-mode-btn.active { background-color: #2563eb; color: #fff; border-color: #2563eb; }
-        .currency-list-item { background-color: #121212; border: 1px solid #27272a; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
+        .currency-list-item { background-color: #000000; border: 1px solid #27272a; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; align-items: stretch; gap: 10px; }
         .currency-list-item .cur-item-actions { display: flex; justify-content: center; align-items: center; gap: 10px; border-top: 1px solid #27272a; padding-top: 10px; }
         .currency-list-item .cur-item-actions button { min-width: 84px; }
         body.light-mode-admin .currency-list-item .cur-item-actions { border-top-color: #e4e4e7; }
         body.light-mode-admin .currency-list-item { background-color: #ffffff; border-color: #e4e4e7; }
         .counter-badge { display: inline-block; background: linear-gradient(135deg, #f59e0b 0%, #d97706 100%); color: #000; font-size: 0.65rem; font-weight: 800; padding: 2px 6px; border-radius: 4px; margin-right: 4px; }
         .group-badge-admin { display: inline-block; background: linear-gradient(135deg, #a855f7 0%, #9333ea 100%); color: #fff; font-size: 0.65rem; font-weight: 800; padding: 2px 6px; border-radius: 4px; margin-right: 4px; }
-        .api-import-fullscreen { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #050508; z-index: 99999; display: none; flex-direction: column; overflow-y: auto; padding: 20px; }
+        .api-import-fullscreen { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000000; z-index: 99999; display: none; flex-direction: column; overflow-y: auto; padding: 20px; }
         body.light-mode-admin .api-import-fullscreen { background: #f4f4f5; }
         .api-import-fullscreen.active { display: flex; }
         /* ===== تعديل قسم مسحوب (IMS) ===== */
-        .ims-screen { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: radial-gradient(1200px 500px at 50% -10%, rgba(245,199,107,0.10), transparent 60%), #050508; z-index: 99999; display: none; flex-direction: column; overflow-y: auto; padding: 18px 16px 60px; }
+        .ims-screen { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: radial-gradient(1200px 500px at 50% -10%, rgba(245,199,107,0.10), transparent 60%), #000000; z-index: 99999; display: none; flex-direction: column; overflow-y: auto; padding: 18px 16px 60px; }
         body.light-mode-admin .ims-screen { background: #f4f4f5; }
         .ims-screen.active { display: flex; }
         .ims-wrap { width: 100%; max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
@@ -9440,7 +9455,7 @@ ADMIN_HTML_CONTENT = """
         .ims-node { display: flex; flex-direction: column; gap: 8px; }
         .code-emoji { display: flex !important; align-items: center; justify-content: center; padding: 0 !important; overflow: hidden; background: transparent !important; border: none !important; }
         .code-emoji svg { width: 100%; height: 100%; display: block; }
-        .ims-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: linear-gradient(135deg, #16161c, #0d0d11); border: 1px solid #27272a; border-radius: 14px; padding: 11px 14px; cursor: pointer; box-shadow: 0 4px 18px rgba(0,0,0,0.35); transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s; }
+        .ims-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: linear-gradient(135deg, #0a0a0a, #000000); border: 1px solid #27272a; border-radius: 14px; padding: 11px 14px; cursor: pointer; box-shadow: 0 4px 18px rgba(0,0,0,0.35); transition: border-color 0.2s, transform 0.15s, box-shadow 0.2s; }
         .ims-row:hover { border-color: rgba(245,199,107,0.55); box-shadow: 0 6px 22px rgba(245,199,107,0.10); }
         .ims-row:active { transform: scale(0.99); }
         body.light-mode-admin .ims-row { background: #ffffff; border-color: #e4e4e7; box-shadow: 0 2px 10px rgba(0,0,0,0.06); }
@@ -9451,7 +9466,7 @@ ADMIN_HTML_CONTENT = """
         .ims-meta { font-size: 0.68rem; color: #8b8b94; }
         .ims-chevron { color: #f5c76b; font-size: 0.9rem; transition: transform 0.25s; display: inline-block; flex-shrink: 0; }
         .ims-chevron.open { transform: rotate(-90deg); }
-        .ims-thumb { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex-shrink: 0; border: 1px solid #2f2f36; background: #000; }
+        .ims-thumb { width: 42px; height: 42px; border-radius: 10px; object-fit: cover; flex-shrink: 0; border: 1px solid #2f2f36; background: #000000; }
         .ims-thumb-empty { display: flex; align-items: center; justify-content: center; font-size: 1.1rem; color: #52525b; }
         .ims-row-left { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
         .ims-ord { width: 44px; height: 36px; border-radius: 10px; border: 1px solid rgba(245,199,107,0.6); background: rgba(0,0,0,0.25); color: #f5c76b; font-weight: 800; font-size: 0.95rem; text-align: center; padding: 0; outline: none; -moz-appearance: textfield; }
@@ -9476,14 +9491,14 @@ ADMIN_HTML_CONTENT = """
         .ims-loading, .ims-empty { text-align: center; color: #a1a1aa; font-size: 0.8rem; padding: 22px 10px; }
         .ims-modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.88); backdrop-filter: blur(8px); z-index: 100001; display: none; align-items: center; justify-content: center; }
         .ims-modal-overlay.active { display: flex; }
-        .ims-modal-box { background: linear-gradient(160deg, #17171d, #0b0b0f); border: 1px solid rgba(245,199,107,0.35); border-radius: 18px; width: 92%; max-width: 400px; padding: 20px; display: flex; flex-direction: column; gap: 13px; max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+        .ims-modal-box { background: linear-gradient(160deg, #0a0a0a, #000000); border: 1px solid rgba(245,199,107,0.35); border-radius: 18px; width: 92%; max-width: 400px; padding: 20px; display: flex; flex-direction: column; gap: 13px; max-height: 92vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
         body.light-mode-admin .ims-modal-box { background: #ffffff; border-color: #e4e4e7; }
         .ims-modal-head { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 1rem; font-weight: 800; color: #f5c76b; padding-bottom: 10px; border-bottom: 1px solid #27272a; }
         .ims-field { display: flex; flex-direction: column; gap: 6px; }
         .ims-field label { font-size: 0.78rem; color: #c9c9d1; font-weight: 700; }
         body.light-mode-admin .ims-field label { color: #3f3f46; }
         .ims-img-pick { display: flex; align-items: center; gap: 10px; }
-        .ims-img-prev { width: 52px; height: 52px; border-radius: 12px; border: 1px solid #2f2f36; background: #000; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; color: #52525b; overflow: hidden; flex-shrink: 0; }
+        .ims-img-prev { width: 52px; height: 52px; border-radius: 12px; border: 1px solid #2f2f36; background: #000000; display: flex; align-items: center; justify-content: center; font-size: 1.3rem; color: #52525b; overflow: hidden; flex-shrink: 0; }
         .ims-img-prev img { width: 100%; height: 100%; object-fit: cover; }
         .ims-toggle { display: flex; align-items: center; gap: 12px; width: 100%; text-align: right; background: rgba(74,222,128,0.05); border: 1px solid #2f2f36; border-radius: 12px; padding: 11px 12px; cursor: pointer; color: #e4e4e7; font-size: 0.8rem; font-weight: 700; line-height: 1.5; transition: all 0.2s; }
         body.light-mode-admin .ims-toggle { color: #18181b; }
@@ -9494,7 +9509,7 @@ ADMIN_HTML_CONTENT = """
         .ims-toggle.on .ims-toggle-switch::after { transform: translateX(-18px); }
         .ims-save { background: linear-gradient(90deg, #d4a23a, #f5c76b); color: #1a1303; border: none; padding: 12px; border-radius: 12px; font-weight: 800; font-size: 0.9rem; cursor: pointer; box-shadow: 0 6px 20px rgba(245,199,107,0.25); }
         .ims-save:disabled { opacity: 0.6; cursor: wait; }
-        .ims-cancel { background: #27272a; color: #fff; border: none; padding: 10px; border-radius: 12px; font-weight: 700; cursor: pointer; }
+        .ims-cancel { background: #0a0a0a; color: #fff; border: none; padding: 10px; border-radius: 12px; font-weight: 700; cursor: pointer; }
         .ims-toast { position: fixed; bottom: 26px; left: 50%; transform: translateX(-50%); z-index: 100010; background: #16a34a; color: #fff; padding: 11px 18px; border-radius: 12px; font-size: 0.82rem; font-weight: 700; box-shadow: 0 10px 30px rgba(0,0,0,0.5); max-width: 90vw; text-align: center; }
         .ims-toast.err { background: #dc2626; }
         .ims-row-sub { cursor: pointer; }
@@ -9504,17 +9519,17 @@ ADMIN_HTML_CONTENT = """
         .ims-tag.api { border-color: rgba(74,222,128,0.6); color: #4ade80; }
         .ims-item-note { font-size: 0.68rem; color: #a1a1aa; line-height: 1.6; }
         .ims-field textarea { min-height: 70px; resize: vertical; }
-        .api-provider-select-box { width: 100%; padding: 16px; background: #121212; border: 1px solid #27272a; border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
+        .api-provider-select-box { width: 100%; padding: 16px; background: #000000; border: 1px solid #27272a; border-radius: 12px; display: flex; flex-direction: column; gap: 10px; }
         body.light-mode-admin .api-provider-select-box { background: #ffffff; border-color: #e4e4e7; }
-        .api-provider-select-box select { padding: 14px; background: #000; border: 1px solid #38bdf8; border-radius: 10px; color: #fff; font-size: 0.95rem; font-weight: 700; outline: none; cursor: pointer; }
+        .api-provider-select-box select { padding: 14px; background: #000000; border: 1px solid #38bdf8; border-radius: 10px; color: #fff; font-size: 0.95rem; font-weight: 700; outline: none; cursor: pointer; }
         body.light-mode-admin .api-provider-select-box select { background: #f4f4f5; color: #09090b; border-color: #0284c7; }
         .api-categories-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; padding: 15px 5px; margin-top: 10px; }
-        .api-category-card { background: #121212; border: 1px solid #27272a; border-radius: 12px; aspect-ratio: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 6px; cursor: pointer; position: relative; overflow: hidden; transform: scale(1.1); transform-origin: center; transition: all 0.2s ease; }
+        .api-category-card { background: #000000; border: 1px solid #27272a; border-radius: 12px; aspect-ratio: 1 / 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 6px; cursor: pointer; position: relative; overflow: hidden; transform: scale(1.1); transform-origin: center; transition: all 0.2s ease; }
         body.light-mode-admin .api-category-card { background: #ffffff; border-color: #e4e4e7; }
         .api-category-card:hover { border-color: #4ade80; box-shadow: 0 0 15px rgba(74, 222, 128, 0.3); }
         .api-category-img { width: 100%; height: calc(100% - 30px); object-fit: cover; border-radius: 8px 8px 0 0; position: absolute; top: 0; left: 0; }
         .api-category-placeholder { width: 100%; height: calc(100% - 30px); display: flex; align-items: center; justify-content: center; color: #666; font-size: 1.5rem; position: absolute; top: 0; left: 0; }
-        .api-category-label { width: 100%; background: #000; border: 1px solid #27272a; border-radius: 6px; padding: 5px 3px; text-align: center; font-size: 0.75rem; font-weight: 700; color: #fff; white-space: normal; overflow-wrap: anywhere; word-break: break-word; line-height: 1.3; z-index: 2; }
+        .api-category-label { width: 100%; background: #000000; border: 1px solid #27272a; border-radius: 6px; padding: 5px 3px; text-align: center; font-size: 0.75rem; font-weight: 700; color: #fff; white-space: normal; overflow-wrap: anywhere; word-break: break-word; line-height: 1.3; z-index: 2; }
         body.light-mode-admin .api-category-label { background: #f4f4f5; border-color: #e4e4e7; color: #09090b; }
         .api-category-actions { display: flex; gap: 6px; width: 100%; margin-top: 6px; z-index: 3; position: relative; }
         .api-action-btn { flex: 1; padding: 6px 4px; border-radius: 6px; font-size: 0.65rem; font-weight: 800; cursor: pointer; text-align: center; border: none; transition: all 0.2s; }
@@ -9525,15 +9540,15 @@ ADMIN_HTML_CONTENT = """
         .api-action-btn.open-btn:hover { background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 100%); }
         .import-modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.9); backdrop-filter: blur(8px); z-index: 100000; display: none; align-items: center; justify-content: center; }
         .import-modal-overlay.active { display: flex; }
-        .import-modal-box { background: #121212; border: 1px solid #4ade80; border-radius: 16px; width: 92%; max-width: 400px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
+        .import-modal-box { background: #000000; border: 1px solid #4ade80; border-radius: 16px; width: 92%; max-width: 400px; padding: 24px; display: flex; flex-direction: column; gap: 16px; }
         body.light-mode-admin .import-modal-box { background: #ffffff; border-color: #16a34a; }
-        .import-progress-bar { width: 100%; height: 8px; background: #27272a; border-radius: 4px; overflow: hidden; }
+        .import-progress-bar { width: 100%; height: 8px; background: #0a0a0a; border-radius: 4px; overflow: hidden; }
         .import-progress-fill { height: 100%; background: linear-gradient(90deg, #4ade80, #22c55e); border-radius: 4px; transition: width 0.3s ease; width: 0%; }
         .import-progress-text { font-size: 0.85rem; color: #a1a1aa; text-align: center; font-weight: 700; }
         .import-spinner { width: 50px; height: 50px; border: 4px solid rgba(74, 222, 128, 0.2); border-top-color: #4ade80; border-radius: 50%; animation: importSpin 0.8s linear infinite; margin: 0 auto; }
         @keyframes importSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
         .import-counters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-        .import-counter { background: #000; border: 1px solid #27272a; border-radius: 10px; padding: 10px 4px; text-align: center; }
+        .import-counter { background: #000000; border: 1px solid #27272a; border-radius: 10px; padding: 10px 4px; text-align: center; }
         body.light-mode-admin .import-counter { background: #f4f4f5; border-color: #e4e4e7; }
         .import-counter-num { font-size: 1.4rem; font-weight: 800; color: #4ade80; direction: ltr; }
         .import-counter-lbl { font-size: 0.7rem; font-weight: 700; color: #a1a1aa; margin-top: 2px; }
@@ -9564,7 +9579,7 @@ ADMIN_HTML_CONTENT = """
         .sel-kids { margin: 2px 22px 6px 0; display: flex; flex-direction: column; gap: 3px; }
         .sel-kids .sel-row { font-size: 0.76rem; font-weight: 600; }
         .sel-summary { font-size: 0.78rem; font-weight: 800; color: #4ade80; text-align: center; }
-        .sync-card { width: 100%; padding: 14px; background: #121212; border: 1px solid #27272a; border-radius: 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
+        .sync-card { width: 100%; padding: 14px; background: #000000; border: 1px solid #27272a; border-radius: 12px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 12px; }
         body.light-mode-admin .sync-card { background: #ffffff; border-color: #e4e4e7; }
         .sync-head { display: flex; justify-content: space-between; align-items: center; font-size: 0.9rem; font-weight: 800; color: #38bdf8; }
         .sync-dot { width: 10px; height: 10px; border-radius: 50%; background: #71717a; }
@@ -9572,7 +9587,7 @@ ADMIN_HTML_CONTENT = """
         .sync-dot.run { background: #fbbf24; box-shadow: 0 0 8px #fbbf24; }
         .sync-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; font-size: 0.8rem; font-weight: 700; }
         .sync-row label { display: flex; align-items: center; gap: 5px; cursor: pointer; }
-        .sync-row select { padding: 7px 10px; background: #000; border: 1px solid #38bdf8; border-radius: 8px; color: #fff; font-weight: 700; }
+        .sync-row select { padding: 7px 10px; background: #000000; border: 1px solid #38bdf8; border-radius: 8px; color: #fff; font-weight: 700; }
         body.light-mode-admin .sync-row select { background: #f4f4f5; color: #09090b; }
         .sync-row button { padding: 8px 14px; font-size: 0.78rem; }
         .sync-stats { font-size: 0.74rem; color: #a1a1aa; line-height: 1.8; }
@@ -9588,19 +9603,19 @@ ADMIN_HTML_CONTENT = """
         .sel-toolbar button { width: auto !important; flex: 0 0 auto; }
         .api-category-badge { position: absolute; top: 8px; right: 8px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #000; font-size: 0.6rem; font-weight: 800; padding: 3px 8px; border-radius: 10px; z-index: 5; }
         .price-monitor-badge { position: absolute; top: 8px; left: 8px; background: linear-gradient(135deg, #0284c7, #38bdf8); color: #fff; font-size: 0.6rem; font-weight: 800; padding: 3px 8px; border-radius: 10px; z-index: 5; }
-        #adminLoginScreen { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: #050508; z-index: 999999; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 20px; padding: 20px; }
+        #adminLoginScreen { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background-color: #000000; z-index: 999999; display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 20px; padding: 20px; }
         body.light-mode-admin #adminLoginScreen { background-color: #f4f4f5; }
-        #adminLoginScreen .login-box { background-color: #121212; border: 1px solid #27272a; border-radius: 20px; padding: 40px 30px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); }
+        #adminLoginScreen .login-box { background-color: #000000; border: 1px solid #27272a; border-radius: 20px; padding: 40px 30px; width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 18px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); }
         body.light-mode-admin #adminLoginScreen .login-box { background-color: #ffffff; border-color: #e4e4e7; box-shadow: 0 10px 40px rgba(0,0,0,0.1); }
         #adminLoginScreen .login-box h2 { text-align: center; color: #ffffff; font-size: 1.3rem; font-weight: 800; margin-bottom: 10px; }
         body.light-mode-admin #adminLoginScreen .login-box h2 { color: #09090b; }
-        #adminLoginScreen .login-box input { width: 100%; padding: 14px 18px; background-color: #000; border: 1px solid #27272a; border-radius: 12px; color: #ffffff; font-size: 0.95rem; outline: none; text-align: right; transition: border-color 0.2s; }
+        #adminLoginScreen .login-box input { width: 100%; padding: 14px 18px; background-color: #000000; border: 1px solid #27272a; border-radius: 12px; color: #ffffff; font-size: 0.95rem; outline: none; text-align: right; transition: border-color 0.2s; }
         body.light-mode-admin #adminLoginScreen .login-box input { background-color: #f4f4f5; border-color: #e4e4e7; color: #09090b; }
         #adminLoginScreen .login-box input:focus { border-color: #2563eb; }
         #adminLoginScreen .login-box button { width: 100%; padding: 14px; background: linear-gradient(135deg, #1d4ed8 0%, #2563eb 50%, #3b82f6 100%); border: none; border-radius: 12px; color: #ffffff; font-size: 1.05rem; font-weight: 800; cursor: pointer; box-shadow: 0 4px 15px rgba(37, 99, 235, 0.4); transition: transform 0.1s ease; }
         #adminLoginScreen .login-box button:active { transform: scale(0.98); }
         #adminLoginScreen .error-msg { color: #f87171; font-size: 0.85rem; font-weight: 700; text-align: center; display: none; }
-        #clientsListScreen { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #050508; z-index: 9999; overflow-y: auto; padding: 20px; flex-direction: column; gap: 15px; }
+        #clientsListScreen { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000000; z-index: 9999; overflow-y: auto; padding: 20px; flex-direction: column; gap: 15px; }
         body.light-mode-admin #clientsListScreen { background: #f4f4f5; }
         #clientsListScreen.active { display: flex; }
 
@@ -9760,16 +9775,16 @@ ADMIN_HTML_CONTENT = """
         .tgr-b { font-size: .68rem; color: var(--gold); direction: ltr; text-align: right; font-family: monospace; }
         .tgr-load { text-align: center; color: var(--muted); font-size: .82rem; padding: 26px 0; }
 
-        .client-card { background-color: #121212; border: 1px solid #27272a; border-radius: 14px; padding: 14px 18px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.2s; }
+        .client-card { background-color: #000000; border: 1px solid #27272a; border-radius: 14px; padding: 14px 18px; cursor: pointer; display: flex; flex-direction: column; gap: 6px; transition: border-color 0.2s; }
         body.light-mode-admin .client-card { background-color: #ffffff; border-color: #e4e4e7; }
         .client-card:hover { border-color: #38bdf8; }
         .client-card .cc-email { font-size: 0.85rem; font-weight: 800; color: #38bdf8; direction: ltr; text-align: left; word-break: break-all; }
         .client-card .cc-id { font-size: 0.75rem; font-weight: 700; color: #a1a1aa; direction: ltr; text-align: left; }
         .client-card .cc-balance { font-size: 0.9rem; font-weight: 800; color: #4ade80; direction: ltr; text-align: left; }
-        #clientDetailScreen { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #050508; z-index: 10000; overflow-y: auto; padding: 20px; flex-direction: column; gap: 15px; }
+        #clientDetailScreen { display: none; position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: #000000; z-index: 10000; overflow-y: auto; padding: 20px; flex-direction: column; gap: 15px; }
         body.light-mode-admin #clientDetailScreen { background: #f4f4f5; }
         #clientDetailScreen.active { display: flex; }
-        .client-detail-card { background-color: #121212; border: 1px solid #27272a; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
+        .client-detail-card { background-color: #000000; border: 1px solid #27272a; border-radius: 14px; padding: 20px; display: flex; flex-direction: column; gap: 12px; }
         body.light-mode-admin .client-detail-card { background-color: #ffffff; border-color: #e4e4e7; }
         .client-detail-row { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #1f1f23; padding: 8px 0; }
         body.light-mode-admin .client-detail-row { border-color: #e4e4e7; }
@@ -9786,7 +9801,7 @@ ADMIN_HTML_CONTENT = """
 
         .maint-toggle-box {
             display: flex; justify-content: space-between; align-items: center;
-            background: #121212; border: 1px solid #27272a;
+            background: #000000; border: 1px solid #27272a;
             padding: 14px 16px; border-radius: 12px; margin-top: 8px;
         }
         body.light-mode-admin .maint-toggle-box { background: #ffffff; border-color: #e4e4e7; }
@@ -9828,7 +9843,7 @@ ADMIN_HTML_CONTENT = """
         .maint-active-banner .text { font-size: 0.85rem; font-weight: 700; color: #fff; }
 
         /* Subcategory Group Styles */
-        .group-item-card-admin { background-color: #121212; border: 1px solid #27272a; border-radius: 10px; padding: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+        .group-item-card-admin { background-color: #000000; border: 1px solid #27272a; border-radius: 10px; padding: 12px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
         body.light-mode-admin .group-item-card-admin { background-color: #ffffff; border-color: #e4e4e7; }
         .group-item-card-admin .g-name { font-size: 0.9rem; font-weight: 700; color: #a855f7; }
         .group-item-card-admin .g-count { font-size: 0.75rem; color: #a1a1aa; }
@@ -9836,10 +9851,10 @@ ADMIN_HTML_CONTENT = """
         .group-item-card-admin .g-actions button { padding: 6px 10px; border: none; border-radius: 6px; font-size: 0.7rem; font-weight: 700; cursor: pointer; }
         .group-item-card-admin .g-actions .edit-group-btn { background: #2563eb; color: #fff; }
         .group-item-card-admin .g-actions .delete-group-btn { background: #dc2626; color: #fff; }
-        .group-selector-box { background: #000; border: 1px solid #27272a; border-radius: 8px; padding: 12px; margin-top: 8px; }
+        .group-selector-box { background: #000000; border: 1px solid #27272a; border-radius: 8px; padding: 12px; margin-top: 8px; }
         body.light-mode-admin .group-selector-box { background: #f4f4f5; border-color: #e4e4e7; }
         .group-selector-box .group-selector-label { font-size: 0.8rem; color: #a855f7; font-weight: 700; margin-bottom: 8px; }
-        .group-selector-box select { width: 100%; padding: 10px; background: #121212; border: 1px solid #27272a; border-radius: 6px; color: #fff; font-size: 0.85rem; }
+        .group-selector-box select { width: 100%; padding: 10px; background: #000000; border: 1px solid #27272a; border-radius: 6px; color: #fff; font-size: 0.85rem; }
         body.light-mode-admin .group-selector-box select { background: #ffffff; border-color: #e4e4e7; color: #09090b; }
         .group-selector-box .add-group-btn { margin-top: 8px; width: 100%; padding: 10px; background: linear-gradient(135deg, #a855f7, #9333ea); border: none; border-radius: 8px; color: #fff; font-size: 0.85rem; font-weight: 700; cursor: pointer; }
         .group-badge { display: inline-block; background: linear-gradient(135deg, #a855f7, #9333ea); color: #fff; font-size: 0.65rem; font-weight: 800; padding: 2px 8px; border-radius: 8px; margin-right: 4px; }
@@ -9849,7 +9864,7 @@ ADMIN_HTML_CONTENT = """
            ================================================================ */
         :root {
             --gold: #e8c26a; --gold-2: #f6e0a0; --gold-3: #b8893a;
-            --bg-0: #07070c; --bg-1: #0d0d14; --bg-2: #14141e; --bg-3: #1b1b28;
+            --bg-0: #000000; --bg-1: #000000; --bg-2: #0a0a0a; --bg-3: #111111;
             --line: rgba(232,194,106,0.14); --line-2: rgba(255,255,255,0.07);
             --txt: #f4f1e8; --muted: #9a97a6;
             --glow: 0 0 0 1px rgba(232,194,106,0.25), 0 10px 30px -10px rgba(232,194,106,0.25);
@@ -9879,7 +9894,7 @@ ADMIN_HTML_CONTENT = """
         /* ---------- Header ---------- */
         .admin-header {
             position: sticky; top: 8px; z-index: 50;
-            background: linear-gradient(135deg, rgba(20,20,30,0.78), rgba(13,13,20,0.78)) !important;
+            background: linear-gradient(135deg, rgba(0,0,0,0.78), rgba(0,0,0,0.78)) !important;
             backdrop-filter: blur(18px) saturate(140%); -webkit-backdrop-filter: blur(18px) saturate(140%);
             border: 1px solid var(--line) !important; border-radius: 18px;
             padding: 10px 14px !important; margin-bottom: 22px !important;
@@ -9902,7 +9917,7 @@ ADMIN_HTML_CONTENT = """
         .admin-header .menu-btn span { background: var(--gold) !important; }
 
         /* ---------- Sidebar ---------- */
-        .sidebar-overlay { background: rgba(3,3,8,0.7) !important; backdrop-filter: blur(6px) !important; }
+        .sidebar-overlay { background: rgba(0,0,0,0.7) !important; backdrop-filter: blur(6px) !important; }
         .sidebar {
             width: 320px !important; right: -340px;
             background: linear-gradient(180deg, var(--bg-1), var(--bg-0)) !important;
@@ -9949,7 +9964,7 @@ ADMIN_HTML_CONTENT = """
             border-radius: 24px; padding: 22px 22px;
             background:
                 radial-gradient(500px 220px at 100% 0%, rgba(232,194,106,0.22), transparent 60%),
-                linear-gradient(135deg, #1a1a28 0%, #0e0e17 60%, #14111a 100%);
+                linear-gradient(135deg, #0a0a0a 0%, #0a0a0a 60%, #0a0a0a 100%);
             border: 1px solid var(--line); box-shadow: var(--shadow);
             display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap;
         }
@@ -10015,7 +10030,7 @@ ADMIN_HTML_CONTENT = """
         .admin-card:hover .btn-card-action { background: var(--cc) !important; color: #0b0b10 !important; border-color: var(--cc) !important; }
 
         /* ---------- Modals ---------- */
-        .modal-overlay { background: rgba(4,4,10,0.78) !important; backdrop-filter: blur(8px) !important; }
+        .modal-overlay { background: rgba(0,0,0,0.78) !important; backdrop-filter: blur(8px) !important; }
         .modal-box {
             background: linear-gradient(160deg, var(--bg-3), var(--bg-1)) !important;
             border: 1px solid var(--line) !important; border-radius: 22px !important; padding: 22px !important;
@@ -10074,7 +10089,7 @@ ADMIN_HTML_CONTENT = """
         }
         @keyframes floaty { 0%,100% { transform: translateY(0);} 50% { transform: translateY(-8px);} }
         #adminLoginScreen .login-box {
-            background: linear-gradient(160deg, rgba(27,27,40,0.85), rgba(13,13,20,0.9)) !important;
+            background: linear-gradient(160deg, rgba(0,0,0,0.85), rgba(0,0,0,0.9)) !important;
             backdrop-filter: blur(20px); border: 1px solid var(--line) !important; border-radius: 26px !important;
             box-shadow: 0 40px 90px -30px rgba(0,0,0,0.95), 0 0 0 1px rgba(232,194,106,0.06) !important;
             animation: modalIn .6s cubic-bezier(.2,.9,.3,1.1);
@@ -10779,10 +10794,10 @@ ADMIN_HTML_CONTENT = """
                 </div>
                 <div class="form-group">
                     <label>لون الخط:</label>
-                    <input type="color" id="annColorInput" value="#ffffff" oninput="previewAnnouncement()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                    <input type="color" id="annColorInput" value="#ffffff" oninput="previewAnnouncement()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                 </div>
                 <div style="font-size:0.75rem; color:#a1a1aa; margin-bottom:6px;">معاينة:</div>
-                <div style="background:#000; border:1px solid #d4c10f; border-radius:10px; padding:12px; margin-bottom:14px;">
+                <div style="background:#000000; border:1px solid #d4c10f; border-radius:10px; padding:12px; margin-bottom:14px;">
                     <div id="annPreview" style="white-space:pre-wrap; text-align:center; font-weight:700; line-height:1.9; max-height:160px; overflow-y:auto;"></div>
                     <div style="margin-top:10px; background:#d4c10f; color:#fff; text-align:center; border-radius:30px; padding:9px; font-weight:800;">موافق</div>
                 </div>
@@ -10811,7 +10826,7 @@ ADMIN_HTML_CONTENT = """
                 <style>@keyframes logoSpinPrev { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }</style>
                 <div class="modal-title" style="color:#4ade80;">إدارة اللوغو</div>
                 <div style="display:flex; justify-content:center; margin:6px 0 18px;">
-                    <img id="logoPreviewImg" src="" alt="" style="width:84px; height:84px; border-radius:12px; object-fit:cover; border:1px solid #2a2a3a; background:#000;">
+                    <img id="logoPreviewImg" src="" alt="" style="width:84px; height:84px; border-radius:12px; object-fit:cover; border:1px solid #2a2a3a; background:#000000;">
                 </div>
                 <div class="form-group">
                     <label style="display:flex; align-items:center; gap:10px; cursor:pointer;">
@@ -10831,7 +10846,7 @@ ADMIN_HTML_CONTENT = """
         <div class="modal-overlay" id="bannerShineModalOverlay">
             <div class="modal-box">
                 <style>
-                    .shine-prev { position: relative; overflow: hidden; width: 100%; height: 84px; border-radius: 12px; border: 1px solid #2a2a3a; background: linear-gradient(135deg, #1e293b, #0f172a); display: flex; align-items: center; justify-content: center; color: #cbd5e1; font-weight: 700; font-size: 0.9rem; margin: 6px 0 16px; }
+                    .shine-prev { position: relative; overflow: hidden; width: 100%; height: 84px; border-radius: 12px; border: 1px solid #2a2a3a; background: linear-gradient(135deg, #1e293b, #0a0a0a); display: flex; align-items: center; justify-content: center; color: #cbd5e1; font-weight: 700; font-size: 0.9rem; margin: 6px 0 16px; }
                     .shine-prev.on { animation: shinePrevGlow var(--shine-dur, 4s) ease-in-out infinite; }
                     .shine-prev.on::after { content: ''; position: absolute; top: 0; left: 0; width: 30%; height: 100%; background: linear-gradient(105deg, transparent 0%, rgba(255,255,255,var(--shine-op, .5)) 50%, transparent 100%); transform: translateX(-150%) skewX(-20deg); animation: shinePrevSweep var(--shine-dur, 4s) ease-in-out infinite; pointer-events: none; }
                     @keyframes shinePrevSweep { 0% { transform: translateX(-150%) skewX(-20deg); } 45% { transform: translateX(450%) skewX(-20deg); } 100% { transform: translateX(450%) skewX(-20deg); } }
@@ -10882,7 +10897,7 @@ ADMIN_HTML_CONTENT = """
                 </div>
                 <div class="form-group">
                     <label>لون النص:</label>
-                    <input type="color" id="tickerColorInput" value="#38bdf8" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                    <input type="color" id="tickerColorInput" value="#38bdf8" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                 </div>
                 <button class="save-btn" onclick="saveTickerSettings()">حفظ</button>
                 <button class="btn-secondary" onclick="closeModal('tickerSettingsModalOverlay')">إلغاء</button>
@@ -10909,7 +10924,7 @@ ADMIN_HTML_CONTENT = """
                     <label>4. صورة المجموعة:</label>
                     <input type="file" id="groupImageInput" accept="image/*">
                 </div>
-                <div id="groupCategoryPreviewBox" style="display:none; background:#000; border:1px solid #a855f7; border-radius:6px; padding:8px; font-size:0.75rem; color:#a855f7; font-weight:700; text-align:center;"></div>
+                <div id="groupCategoryPreviewBox" style="display:none; background:#000000; border:1px solid #a855f7; border-radius:6px; padding:8px; font-size:0.75rem; color:#a855f7; font-weight:700; text-align:center;"></div>
                 <button class="save-btn" style="background:linear-gradient(135deg,#a855f7,#9333ea);" onclick="saveGroup()">حفظ المجموعة</button>
                 <button class="btn-secondary" onclick="closeModal('addGroupModalOverlay')">إلغاء</button>
             </div>
@@ -10987,14 +11002,14 @@ ADMIN_HTML_CONTENT = """
             #allOrdersScreen {
                 display: none;
                 position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-                background: #050508; z-index: 99999; overflow-y: auto; padding: 20px;
+                background: #000000; z-index: 99999; overflow-y: auto; padding: 20px;
                 flex-direction: column; gap: 15px;
             }
             body.light-mode-admin #allOrdersScreen { background: #f4f4f5; }
             #allOrdersScreen.active { display: flex; }
             .admin-search-order-box {
                 width: 100%;
-                background: #0f172a;
+                background: #0a0a0a;
                 border: 1px solid #1e293b;
                 border-radius: 12px;
                 padding: 12px 18px;
@@ -11006,7 +11021,7 @@ ADMIN_HTML_CONTENT = """
             body.light-mode-admin .admin-search-order-box { background: #ffffff; border-color: #e4e4e7; color: #09090b; }
             .admin-search-order-box:focus { border-color: #38bdf8; }
             .admin-order-rect {
-                background: #0f172a;
+                background: #0a0a0a;
                 border: 1px solid #1e293b;
                 border-radius: 12px;
                 padding: 14px 18px;
@@ -11024,13 +11039,13 @@ ADMIN_HTML_CONTENT = """
             body.light-mode-admin .admin-order-rect:hover { background: #f4f4f5; }
             #exactOrderDetailModal {
                 position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
-                background: rgba(3, 7, 18, 0.92); backdrop-filter: blur(8px);
+                background: rgba(0,0,0,0.92); backdrop-filter: blur(8px);
                 z-index: 100000; display: none; align-items: center; justify-content: center;
                 padding: 15px;
             }
             #exactOrderDetailModal.active { display: flex; }
             .exact-modal-container {
-                background: #090e17;
+                background: #0a0a0a;
                 border: 1px solid #172554;
                 border-radius: 18px;
                 width: 100%;
@@ -11043,7 +11058,7 @@ ADMIN_HTML_CONTENT = """
             }
             body.light-mode-admin .exact-modal-container { background: #ffffff; border-color: #e4e4e7; }
             .exact-top-bar {
-                background: #0d1527;
+                background: #0a0a0a;
                 border: 1px solid #1e293b;
                 border-radius: 14px;
                 padding: 16px 20px;
@@ -11085,7 +11100,7 @@ ADMIN_HTML_CONTENT = """
                 .exact-body-grid { grid-template-columns: 1fr; }
             }
             .exact-card-panel {
-                background: #0d1527;
+                background: #0a0a0a;
                 border: 1px solid #1e293b;
                 border-radius: 14px;
                 padding: 18px;
@@ -11115,7 +11130,7 @@ ADMIN_HTML_CONTENT = """
             body.light-mode-admin .exact-detail-row .val { color: #09090b; }
             .exact-detail-row .val.price { color: #34d399; }
             .exact-input-box {
-                background: #050914;
+                background: #0a0a0a;
                 border: 1px solid #172554;
                 border-radius: 10px;
                 padding: 10px 14px;
@@ -11128,7 +11143,7 @@ ADMIN_HTML_CONTENT = """
             }
             body.light-mode-admin .exact-input-box { background: #ffffff; border-color: #e4e4e7; color: #71717a; }
             .exact-bot-response-box {
-                background: #050914;
+                background: #0a0a0a;
                 border: 1px solid #172554;
                 border-radius: 10px;
                 padding: 12px 14px;
@@ -11144,7 +11159,7 @@ ADMIN_HTML_CONTENT = """
             }
             body.light-mode-admin .exact-bot-response-box { background: #ffffff; border-color: #e4e4e7; color: #0284c7; }
             .exact-close-btn {
-                background: #111b2e;
+                background: #0a0a0a;
                 border: 1px solid #1e293b;
                 color: #ffffff;
                 padding: 10px 24px;
@@ -11171,7 +11186,7 @@ ADMIN_HTML_CONTENT = """
             body.light-mode-admin #allOrdersScreen { background: var(--bg-0); }
             body #allOrdersScreen.active { display: flex; }
             .ord-shell { width: 100%; max-width: 1480px; margin: 0 auto; padding: 22px 22px 60px; display: flex; flex-direction: column; gap: 18px; }
-            .ord-topbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; position: sticky; top: 0; z-index: 20; padding: 14px 16px; margin: 0 -6px; border-radius: 20px; background: linear-gradient(135deg, rgba(20,20,30,.82), rgba(13,13,20,.82)); backdrop-filter: blur(18px); border: 1px solid var(--line); box-shadow: var(--shadow); }
+            .ord-topbar { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; position: sticky; top: 0; z-index: 20; padding: 14px 16px; margin: 0 -6px; border-radius: 20px; background: linear-gradient(135deg, rgba(0,0,0,.82), rgba(0,0,0,.82)); backdrop-filter: blur(18px); border: 1px solid var(--line); box-shadow: var(--shadow); }
             body.light-mode-admin .ord-topbar { background: rgba(255,255,255,.86); }
             .ord-brand { display: flex; align-items: center; gap: 14px; }
             .ord-brand-ico { width: 46px; height: 46px; border-radius: 14px; display: flex; align-items: center; justify-content: center; color: var(--gold); background: linear-gradient(135deg, rgba(232,194,106,.22), rgba(232,194,106,.04)); border: 1px solid var(--line); }
@@ -11279,7 +11294,7 @@ ADMIN_HTML_CONTENT = """
             }
 
             /* ===== نافذة تفاصيل الطلب ===== */
-            body #exactOrderDetailModal { position: fixed; inset: 0; width: 100vw; height: 100vh; background: rgba(4,4,10,.82); backdrop-filter: blur(10px); z-index: 100000; display: none; align-items: center; justify-content: center; padding: 18px; overflow-y: auto; }
+            body #exactOrderDetailModal { position: fixed; inset: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,.82); backdrop-filter: blur(10px); z-index: 100000; display: none; align-items: center; justify-content: center; padding: 18px; overflow-y: auto; }
             body #exactOrderDetailModal.active { display: flex; }
             .ordm { width: 100%; max-width: 1040px; margin: auto; border-radius: 26px; border: 1px solid var(--line); background: linear-gradient(160deg, var(--bg-3), var(--bg-1)); box-shadow: 0 40px 100px -30px rgba(0,0,0,.95), 0 0 0 1px rgba(232,194,106,.06); display: flex; flex-direction: column; overflow: hidden; animation: modalIn .35s cubic-bezier(.2,.9,.3,1.15); }
             body.light-mode-admin .ordm { background: #fff; }
@@ -11314,7 +11329,7 @@ ADMIN_HTML_CONTENT = """
             .ordm-input { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 12px; background: var(--bg-1); border: 1px solid var(--line-2); font-weight: 700; font-size: .85rem; color: var(--txt); }
             body.light-mode-admin .ordm-input { background: #fff; }
             .ordm-input .in-v { direction: ltr; word-break: break-all; font-family: monospace; }
-            .ordm-term { border-radius: 14px; overflow: hidden; border: 1px solid var(--line-2); background: #06060b; display: flex; flex-direction: column; }
+            .ordm-term { border-radius: 14px; overflow: hidden; border: 1px solid var(--line-2); background: #000000; display: flex; flex-direction: column; }
             .ordm-term-bar { display: flex; align-items: center; justify-content: space-between; padding: 9px 14px; background: rgba(255,255,255,.04); border-bottom: 1px solid var(--line-2); }
             .ordm-dots { display: flex; gap: 6px; }
             .ordm-dots i { width: 10px; height: 10px; border-radius: 50%; display: block; }
@@ -11960,7 +11975,7 @@ ADMIN_HTML_CONTENT = """
                     <div class="multi-select-list" id="delCatMultiSubcatsList"></div>
                 </div>
 
-                <div style="margin-top:15px; background:#000; border:1px solid #27272a; border-radius:8px; padding:10px; text-align:center;">
+                <div style="margin-top:15px; background:#000000; border:1px solid #27272a; border-radius:8px; padding:10px; text-align:center;">
                     <span style="font-size:0.8rem; color:#a1a1aa;">المحدد: </span>
                     <span id="delCatMultiCount" style="font-size:1rem; font-weight:800; color:#f87171;">0</span>
                     <span style="font-size:0.8rem; color:#a1a1aa;"> فئة</span>
@@ -12021,7 +12036,7 @@ ADMIN_HTML_CONTENT = """
                     <div class="multi-select-list" id="delProdMultiList"></div>
                 </div>
 
-                <div style="margin-top:15px; background:#000; border:1px solid #27272a; border-radius:8px; padding:10px; text-align:center;">
+                <div style="margin-top:15px; background:#000000; border:1px solid #27272a; border-radius:8px; padding:10px; text-align:center;">
                     <span style="font-size:0.8rem; color:#a1a1aa;">المحدد: </span>
                     <span id="delProdMultiCount" style="font-size:1rem; font-weight:800; color:#f87171;">0</span>
                     <span style="font-size:0.8rem; color:#a1a1aa;"> منتج</span>
@@ -12083,7 +12098,7 @@ ADMIN_HTML_CONTENT = """
                 <div class="modal-title">إدارة العملات</div>
                 <div id="currencyEditBanner" style="display:none; background:rgba(37,99,235,0.15); border:1px solid #2563eb; border-radius:8px; padding:8px 10px; font-size:0.78rem; color:#93c5fd; justify-content:space-between; align-items:center; gap:8px;">
                     <span>وضع التعديل: <b id="currencyEditName"></b></span>
-                    <button type="button" onclick="cancelEditCurrency()" style="background:#27272a; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:0.72rem; cursor:pointer; width:auto;">إلغاء التعديل</button>
+                    <button type="button" onclick="cancelEditCurrency()" style="background:#0a0a0a; color:#fff; border:none; border-radius:6px; padding:5px 10px; font-size:0.72rem; cursor:pointer; width:auto;">إلغاء التعديل</button>
                 </div>
                 <div class="form-group">
                     <label>1. اسم العملة:</label>
@@ -12470,7 +12485,7 @@ ADMIN_HTML_CONTENT = """
                 <div class="modal-title" id="provModalTitle">تفاصيل المزود</div>
                 <div class="form-group" style="text-align:center; margin-top:5px;">
                     <label style="font-size:0.85rem; font-weight:700;">رصيدك API:</label>
-                    <div id="provModalBalance" style="font-size:1.2rem; font-weight:800; color:#4ade80; margin-top:4px; background-color:#000; padding:10px; border-radius:8px; border:1px solid #27272a;">جاري التحميل...</div>
+                    <div id="provModalBalance" style="font-size:1.2rem; font-weight:800; color:#4ade80; margin-top:4px; background-color:#000000; padding:10px; border-radius:8px; border:1px solid #27272a;">جاري التحميل...</div>
                 </div>
                 <div class="form-group" style="margin-top:10px;">
                     <label>البحث عن خدمة لدى المزود:</label>
@@ -12558,7 +12573,7 @@ ADMIN_HTML_CONTENT = """
                 <div id="decOrdNote" style="display:none; color:#f87171; font-size:0.78rem; font-weight:700;"></div>
                 <div class="form-group">
                     <label id="decOrdLabel">رد النظام (يظهر للعميل):</label>
-                    <textarea id="decOrdReply" rows="5" placeholder="اكتب الرد اللي بدك يظهر للعميل (اختياري)..." style="width:100%; box-sizing:border-box; padding:10px; background:#000; color:#fff; border:1px solid #27272a; border-radius:10px; font-size:0.85rem; resize:vertical; outline:none; font-family:inherit;"></textarea>
+                    <textarea id="decOrdReply" rows="5" placeholder="اكتب الرد اللي بدك يظهر للعميل (اختياري)..." style="width:100%; box-sizing:border-box; padding:10px; background:#000000; color:#fff; border:1px solid #27272a; border-radius:10px; font-size:0.85rem; resize:vertical; outline:none; font-family:inherit;"></textarea>
                     <div class="admin-field-box" id="decOrdApiReply" style="display:none; white-space:pre-wrap; max-height:160px; overflow-y:auto;">-</div>
                 </div>
                 <div class="action-btns-row">
@@ -12727,7 +12742,7 @@ ADMIN_HTML_CONTENT = """
             <div class="ci-wrap" id="ciBody"></div>
         </div>
 
-        <div id="appearanceFullScreen" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:#0a0a12; z-index:99999; overflow-y:auto; flex-direction:column;">
+        <div id="appearanceFullScreen" style="display:none; position:fixed; top:0; left:0; width:100vw; height:100vh; background:#000000; z-index:99999; overflow-y:auto; flex-direction:column;">
             <div style="position:sticky; top:0; background:linear-gradient(135deg, #1e1b4b 0%, #312e81 100%); padding:16px 20px; display:flex; justify-content:space-between; align-items:center; border-bottom:2px solid #4ade80; z-index:10;">
                 <div style="font-size:1.1rem; font-weight:800; color:#fff;">المظهر وضبط</div>
                 <button onclick="closeAppearanceSettings()" style="background:rgba(255,255,255,0.15); border:none; color:#fff; width:36px; height:36px; border-radius:50%; font-size:1.2rem; cursor:pointer;"><svg class="ic"><use href="#i-x"/></svg></button>
@@ -12735,10 +12750,11 @@ ADMIN_HTML_CONTENT = """
 
             <div style="padding:20px; display:flex; flex-direction:column; gap:20px; max-width:600px; margin: 0 auto; width:100%;">
 
-                <div style="background:#12121a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
+                <div style="background:#0a0a0a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
                     <div style="font-size:0.95rem; font-weight:700; color:#4ade80; margin-bottom:14px;">نوع الخط</div>
-                    <select id="fontFamilySelect" onchange="previewFontFamily()" style="width:100%; padding:14px; background:#000; border:1px solid #2a2a3a; border-radius:10px; color:#fff; font-size:0.9rem; outline:none; cursor:pointer;">
+                    <select id="fontFamilySelect" onchange="previewFontFamily()" style="width:100%; padding:14px; background:#000000; border:1px solid #2a2a3a; border-radius:10px; color:#fff; font-size:0.9rem; outline:none; cursor:pointer;">
                         <option value="Cairo">Cairo (الافتراضي)</option>
+                        <option value="iOS">خط iOS (آيفون)</option>
                         <option value="Tajawal">Tajawal</option>
                         <option value="Almarai">Almarai</option>
                         <option value="Changa">Changa</option>
@@ -12754,50 +12770,50 @@ ADMIN_HTML_CONTENT = """
                         <option value="Harmattan">Harmattan</option>
                         <option value="Mada">Mada</option>
                     </select>
-                    <div id="fontPreviewBox" style="margin-top:12px; padding:12px; background:#000; border:1px dashed #4ade80; border-radius:8px; text-align:center; color:#fff; font-size:1rem;">
+                    <div id="fontPreviewBox" style="margin-top:12px; padding:12px; background:#000000; border:1px dashed #4ade80; border-radius:8px; text-align:center; color:#fff; font-size:1rem;">
                         معاينة الخط: مرحباً بكم في SYRIA CARD ONE
                     </div>
                 </div>
 
-                <div style="background:#12121a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
+                <div style="background:#0a0a0a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
                     <div style="font-size:0.95rem; font-weight:700; color:#38bdf8; margin-bottom:14px;">لون الهيدر العلوي (الرصيد)</div>
                     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">اللون 1</label>
-                            <input type="color" id="topHeaderColor1" value="#004d40" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="topHeaderColor1" value="#004d40" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">اللون 2</label>
-                            <input type="color" id="topHeaderColor2" value="#00897b" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="topHeaderColor2" value="#00897b" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">اللون 3</label>
-                            <input type="color" id="topHeaderColor3" value="#26a69a" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="topHeaderColor3" value="#26a69a" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                     </div>
                     <div id="topHeaderPreview" style="margin-top:12px; height:50px; border-radius:10px; background:linear-gradient(135deg, #004d40 0%, #00897b 50%, #26a69a 100%); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:0.85rem;">معاينة الهيدر العلوي</div>
                 </div>
 
-                <div style="background:#12121a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
+                <div style="background:#0a0a0a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
                     <div style="font-size:0.95rem; font-weight:700; color:#facc15; margin-bottom:14px;">لون الهيدر السفلي (الاختصارات)</div>
                     <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:10px;">
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">اللون 1</label>
-                            <input type="color" id="bottomNavColor1" value="#022c22" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="bottomNavColor1" value="#022c22" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">اللون 2</label>
-                            <input type="color" id="bottomNavColor2" value="#059669" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="bottomNavColor2" value="#059669" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">اللون 3</label>
-                            <input type="color" id="bottomNavColor3" value="#0d9488" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="bottomNavColor3" value="#0d9488" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                     </div>
-                    <div id="bottomNavPreview" style="margin-top:12px; height:50px; border-radius:10px; background:linear-gradient(135deg, #022c22 0%, #059669 50%, #0d9488 100%); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:0.85rem;">معاينة الهيدر السفلي</div>
+                    <div id="bottomNavPreview" style="margin-top:12px; height:50px; border-radius:10px; background:linear-gradient(135deg, #0a0a0a 0%, #059669 50%, #0d9488 100%); display:flex; align-items:center; justify-content:center; color:#fff; font-weight:700; font-size:0.85rem;">معاينة الهيدر السفلي</div>
                 </div>
 
-                <div style="background:#12121a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
+                <div style="background:#0a0a0a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
                     <div style="font-size:0.95rem; font-weight:700; color:#f472b6; margin-bottom:6px;">سماكة الخط (عريض / رفيع)</div>
                     <div style="font-size:0.72rem; color:#a1a1aa; margin-bottom:14px; line-height:1.7;">من 300 (رفيع) لـ 900 (عريض جداً). السماكة العامة بتخلي كل نصوص الموقع بنفس السماكة، لهيك خليها "تلقائي" إذا بدك الموقع يضل متل ما هو.</div>
 
@@ -12832,7 +12848,7 @@ ADMIN_HTML_CONTENT = """
                     </div>
                 </div>
 
-                <div style="background:#12121a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
+                <div style="background:#0a0a0a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
                     <div style="font-size:0.95rem; font-weight:700; color:#a855f7; margin-bottom:14px;">حجم الخط والأشرطة والكروت</div>
 
                     <div style="margin-bottom:16px;">
@@ -12890,7 +12906,7 @@ ADMIN_HTML_CONTENT = """
                         </label>
                         <input type="range" id="priceFontSizeRange" min="9" max="26" value="13" step="1" oninput="previewAppearance()" style="width:100%; margin-top:8px; accent-color:#a855f7;">
                         <label style="font-size:0.8rem; color:#a1a1aa; display:block; margin-top:12px;">لون خط سعر المنتج</label>
-                        <input type="color" id="priceFontColor" value="#4ade80" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000; margin-top:4px;">
+                        <input type="color" id="priceFontColor" value="#4ade80" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000; margin-top:4px;">
                         <div id="priceFontPreview" style="margin-top:10px; text-align:center; font-weight:800; direction:ltr; color:#4ade80; font-size:13px;">$ 12.50</div>
                     </div>
 
@@ -12937,98 +12953,98 @@ ADMIN_HTML_CONTENT = """
                     </div>
                 </div>
 
-                <div style="background:#12121a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
+                <div style="background:#0a0a0a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
                     <div style="font-size:0.95rem; font-weight:700; color:#a1a1aa; margin-bottom:14px;"><svg class="ic"><use href="#i-moon"/></svg> ألوان الوضع الداكن</div>
                     
                     <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:12px;">
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">خلفية الموقع</label>
-                            <input type="color" id="darkBgColor" value="#050508" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="darkBgColor" value="#050508" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">خلفية الكروت</label>
-                            <input type="color" id="darkCardBg" value="#121212" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="darkCardBg" value="#121212" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">لون الحدود</label>
-                            <input type="color" id="darkBorderColor" value="#27272a" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="darkBorderColor" value="#27272a" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">لون النص</label>
-                            <input type="color" id="darkTextColor" value="#ffffff" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="darkTextColor" value="#ffffff" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">النص الثانوي</label>
-                            <input type="color" id="darkSubtextColor" value="#a1a1aa" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="darkSubtextColor" value="#a1a1aa" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">خلفية القائمة الجانبية</label>
-                            <input type="color" id="darkSidebarBg" value="#09090f" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="darkSidebarBg" value="#09090f" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                     </div>
                 </div>
 
-                <div style="background:#12121a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
+                <div style="background:#0a0a0a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
                     <div style="font-size:0.95rem; font-weight:700; color:#facc15; margin-bottom:14px;"><svg class="ic"><use href="#i-sun"/></svg> ألوان الوضع الفاتح</div>
                     
                     <div style="display:grid; grid-template-columns:repeat(2, 1fr); gap:12px;">
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">خلفية الموقع</label>
-                            <input type="color" id="lightBgColor" value="#f4f4f5" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="lightBgColor" value="#f4f4f5" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">خلفية الكروت</label>
-                            <input type="color" id="lightCardBg" value="#ffffff" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="lightCardBg" value="#ffffff" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">لون الحدود</label>
-                            <input type="color" id="lightBorderColor" value="#e4e4e7" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="lightBorderColor" value="#e4e4e7" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">لون النص</label>
-                            <input type="color" id="lightTextColor" value="#09090b" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="lightTextColor" value="#09090b" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">النص الثانوي</label>
-                            <input type="color" id="lightSubtextColor" value="#71717a" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="lightSubtextColor" value="#71717a" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">خلفية القائمة الجانبية</label>
-                            <input type="color" id="lightSidebarBg" value="#ffffff" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="lightSidebarBg" value="#ffffff" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                         <div>
                             <label style="font-size:0.7rem; color:#a1a1aa;">اللون المميز (Accent)</label>
-                            <input type="color" id="lightAccentColor" value="#0284c7" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000;">
+                            <input type="color" id="lightAccentColor" value="#0284c7" oninput="previewAppearance()" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000;">
                         </div>
                     </div>
                 </div>
 
-                <div style="background:#12121a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
+                <div style="background:#0a0a0a; border:1px solid #2a2a3a; border-radius:16px; padding:18px;">
                     <div style="font-size:0.95rem; font-weight:700; color:#4ade80; margin-bottom:14px;"><svg class="ic"><use href="#i-smartphone"/></svg> إعدادات التطبيق (PWA)</div>
                     
                     <div style="margin-bottom:12px;">
                         <label style="font-size:0.75rem; color:#a1a1aa;">اسم التطبيق:</label>
-                        <input type="text" id="pwaName" value="SYRIA CARD ONE" style="width:100%; padding:10px; background:#000; border:1px solid #2a2a3a; border-radius:8px; color:#fff; margin-top:4px;">
+                        <input type="text" id="pwaName" value="SYRIA CARD ONE" style="width:100%; padding:10px; background:#000000; border:1px solid #2a2a3a; border-radius:8px; color:#fff; margin-top:4px;">
                     </div>
                     
                     <div style="margin-bottom:12px;">
                         <label style="font-size:0.75rem; color:#a1a1aa;">الاسم المختصر:</label>
-                        <input type="text" id="pwaShortName" value="SyriaCard" style="width:100%; padding:10px; background:#000; border:1px solid #2a2a3a; border-radius:8px; color:#fff; margin-top:4px;">
+                        <input type="text" id="pwaShortName" value="SyriaCard" style="width:100%; padding:10px; background:#000000; border:1px solid #2a2a3a; border-radius:8px; color:#fff; margin-top:4px;">
                     </div>
                     
                     <div style="margin-bottom:12px;">
                         <label style="font-size:0.75rem; color:#a1a1aa;">لون الثيم:</label>
-                        <input type="color" id="pwaThemeColor" value="#00897b" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000; margin-top:4px;">
+                        <input type="color" id="pwaThemeColor" value="#00897b" style="width:100%; height:45px; border:none; border-radius:8px; cursor:pointer; background:#000000; margin-top:4px;">
                     </div>
                     
                     <div style="margin-bottom:12px;">
                         <label style="font-size:0.75rem; color:#a1a1aa;">صورة أيقونة التطبيق:</label>
-                        <input type="file" id="pwaIconInput" accept="image/*" style="width:100%; padding:8px; background:#000; border:1px solid #2a2a3a; border-radius:8px; color:#fff; margin-top:4px;">
+                        <input type="file" id="pwaIconInput" accept="image/*" style="width:100%; padding:8px; background:#000000; border:1px solid #2a2a3a; border-radius:8px; color:#fff; margin-top:4px;">
                     </div>
                     
                     <div>
                         <label style="font-size:0.75rem; color:#a1a1aa;">صورة الترحيب (Splash):</label>
-                        <input type="file" id="pwaSplashInput" accept="image/*" style="width:100%; padding:8px; background:#000; border:1px solid #2a2a3a; border-radius:8px; color:#fff; margin-top:4px;">
+                        <input type="file" id="pwaSplashInput" accept="image/*" style="width:100%; padding:8px; background:#000000; border:1px solid #2a2a3a; border-radius:8px; color:#fff; margin-top:4px;">
                     </div>
                 </div>
 
@@ -15808,7 +15824,7 @@ ADMIN_HTML_CONTENT = """
         function previewFontFamily() {
             const font = document.getElementById('fontFamilySelect').value;
             const preview = document.getElementById('fontPreviewBox');
-            preview.style.fontFamily = `'${font}', sans-serif`;
+            preview.style.fontFamily = font === 'iOS' ? "-apple-system, BlinkMacSystemFont, 'IBM Plex Sans Arabic', sans-serif" : `'${font}', sans-serif`;
         }
 
         function previewAppearance() {
@@ -18716,7 +18732,7 @@ ADMIN_HTML_CONTENT = """
             methods.forEach((m, idx) => {
                 let imgHTML = m.image ? `<img src="${imsEsc(m.image)}" style="width:100%; max-height:80px; object-fit:cover; border-radius:6px; margin-bottom:4px;" />` : '';
                 list.innerHTML += `
-                    <div style="background-color:#121212; border:1px solid #27272a; border-radius:8px; padding:10px;">
+                    <div style="background-color:#000000; border:1px solid #27272a; border-radius:8px; padding:10px;">
                         ${imgHTML}
                         <div style="font-weight:700; font-size:0.9rem;">${imsEsc(m.name)}</div>
                         <div style="font-size:0.75rem; color:#a1a1aa;">${imsEsc(m.description || 'لا يوجد وصف')}</div>
@@ -20399,7 +20415,7 @@ ADMIN_HTML_CONTENT = """
             width: min(94vw, 520px); z-index: 900;
             display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px;
             padding: 8px 6px 6px; border-radius: 24px;
-            background: linear-gradient(135deg, rgba(26,26,40,0.88), rgba(13,13,20,0.92));
+            background: linear-gradient(135deg, rgba(0,0,0,0.88), rgba(0,0,0,0.92));
             backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%);
             border: 1px solid var(--line);
             box-shadow: 0 22px 44px -14px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,255,255,0.06);
@@ -20476,6 +20492,9 @@ ADMIN_HTML_CONTENT = """
             .modal-box { width: 94% !important; padding: 18px 16px !important; }
             .admin-header { padding: 8px 10px !important; }
         }
+    
+        /* أسود كامل بالوضع الغامق */
+        body:not(.light-mode-admin), body:not(.light-mode-admin) #checkOrdersPage, body:not(.light-mode-admin) #checkDepositsPage { background: #000000 !important; }
     </style>
 <script>
 /* إخفاء الشريط السفلي تلقائياً عند فتح أي شاشة كاملة أو نافذة */
