@@ -3284,23 +3284,13 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             transition: opacity 0.4s ease, visibility 0.4s ease;
         }
         #splashScreen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-        .splash-loader { position: relative; width: 176px; height: 176px; display: flex; align-items: center; justify-content: center; }
-        .splash-ring { position: absolute; border-radius: 50%; border: 3px solid transparent; }
-        .splash-ring.outer {
-            inset: 0; border-top-color: var(--accent-color); border-right-color: rgba(56, 189, 248, 0.28);
-            filter: drop-shadow(0 0 6px rgba(56, 189, 248, 0.55)); animation: spin 1.25s linear infinite;
-        }
-        .splash-ring.inner {
-            inset: 15px; border-bottom-color: #4ade80; border-left-color: rgba(74, 222, 128, 0.28);
-            filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.5)); animation: spin 1.7s linear infinite reverse;
-        }
-        .splash-core { position: absolute; inset: 32px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #1d1d24 0%, #0a0a0e 100%); box-shadow: 0 0 22px rgba(56, 189, 248, 0.18); }
-        .splash-logo {
-            position: relative; width: 112px; height: 112px; object-fit: cover; border-radius: 50%;
-            box-shadow: 0 0 22px rgba(56, 189, 248, 0.3); animation: splashPulse 2.2s ease-in-out infinite;
-        }
-        @keyframes splashPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.045); } }
-        @media (prefers-reduced-motion: reduce) { .splash-logo { animation: none; } .splash-ring.outer { animation-duration: 2.4s; } .splash-ring.inner { animation-duration: 3.2s; } }
+        .splash-loader { position: relative; width: 56px; height: 56px; flex-shrink: 0; }
+        .splash-logo { position: absolute; inset: 0; width: 56px; height: 56px; object-fit: cover; border-radius: 0; }
+        .splash-dots { position: absolute; left: 3px; top: -64px; width: 50px; height: 50px; animation: spin 1.2s linear infinite; }
+        .splash-dots span { position: absolute; top: 20px; width: 10px; height: 10px; background: #0f7a35; transform: rotate(45deg); }
+        .splash-dots span:first-child { left: 0; }
+        .splash-dots span:last-child { right: 0; }
+        @media (prefers-reduced-motion: reduce) { .splash-dots { animation-duration: 2.4s; } }
         .splash-spinner {
             width: 42px; height: 42px; border: 3px solid rgba(255, 255, 255, 0.1);
             border-top: 3px solid var(--accent-color); border-radius: 50%; animation: spin 0.9s linear infinite;
@@ -4724,9 +4714,7 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             })();
         </script>
         <div class="splash-loader" id="splashLoader">
-            <span class="splash-ring outer"></span>
-            <span class="splash-ring inner"></span>
-            <span class="splash-core"></span>
+            <div class="splash-dots"><span></span><span></span></div>
             <img id="splashImg" src="" class="splash-logo" style="display:none;" />
         </div>
         <video id="splashVideo" muted playsinline autoplay preload="auto" style="display:none;"></video>
