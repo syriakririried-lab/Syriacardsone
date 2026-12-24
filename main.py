@@ -1104,6 +1104,8 @@ TG_NOTIFY_META = {
                       "desc": "تسجيل مستخدم جديد وربط / فك ربط حسابات التلغرام"},
     "prices": {"title": "إشعارات تحديث الأسعار", "icon": "trend",
                "desc": "تغييرات أسعار المزودين (ارتفاع / انخفاض)"},
+    "wheel": {"title": "إشعارات عجلة الحظ", "icon": "zap",
+              "desc": "كل لفة: العميل والنتيجة والرصيد"},
     "failures": {"title": "إشعارات فشل طلبات API", "icon": "alert",
                  "desc": "طلبات المزود اللي فشلت وانرسلت للتشييك"},
 }
@@ -5262,6 +5264,13 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
                 <span>الرئيسية</span>
                 <span class="nav-icon icon-home">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+                </span>
+            </div>
+
+            <div class="menu-nav-item logged-in-item" style="display:none;" onclick="openWheel()">
+                <span>عجلة الحظ</span>
+                <span class="nav-icon" style="color:#f5c451;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 3v7M12 14v7M3 12h7M14 12h7"/></svg>
                 </span>
             </div>
 
@@ -9873,6 +9882,157 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
     })();
     </script>
     <!-- ================= نهاية مؤثرات الميلاد ================= -->
+<style>
+#lw{position:fixed;inset:0;z-index:99990;display:none;overflow-y:auto;direction:rtl;color:#f8f1dc;font-family:Cairo,sans-serif;background:radial-gradient(circle at 50% 30%,#14463c 0%,#071a18 55%,#030807 100%);padding:calc(14px + env(safe-area-inset-top,0px)) 14px 40px}
+#lw.on{display:block}
+#lw .lw-in{max-width:440px;margin:auto;text-align:center}
+#lw h2{margin:6px 0 2px;color:#f5d67b;font-size:1.7rem;font-weight:900}
+#lw .lw-x{position:absolute;top:14px;left:14px;width:38px;height:38px;border-radius:50%;border:1px solid #c9a24a;background:transparent;color:#f5d67b;font-size:1.4rem;cursor:pointer}
+#lwStage{position:relative;width:min(92vw,400px);margin:14px auto;aspect-ratio:1}
+#lwStage svg{width:100%;height:100%;display:block}
+#lwRotor{transform-origin:200px 200px;transition:transform 5.5s cubic-bezier(.12,.68,.08,1)}
+.lw-bulb{fill:#fff6cf;animation:lwB 1.2s steps(1) infinite}
+.lw-bulb:nth-of-type(even){animation-delay:.6s}
+@keyframes lwB{50%{fill:#8a6a1f}}
+#lw .lw-go{width:100%;border:0;border-radius:16px;padding:15px;font:900 1.1rem Cairo,sans-serif;color:#241800;cursor:pointer;background:linear-gradient(180deg,#ffe9a3,#e0b13e 55%,#b9861c);box-shadow:0 6px 0 #6f4f0d}
+#lw .lw-go:disabled{filter:grayscale(.8);opacity:.6;cursor:default}
+#lw .lw-msg{min-height:2.2em;margin:14px 0;font-weight:700}
+#lwAuth{display:none;gap:8px;margin-bottom:12px}
+#lwAuth input{flex:1;min-width:0;padding:11px;border-radius:12px;border:1px solid #c9a24a;background:#06110f;color:#fff}
+#lwAuth button{border:0;border-radius:12px;padding:0 18px;background:#e0b13e;font-weight:800;cursor:pointer}
+#lwLog div{display:flex;justify-content:space-between;padding:8px 2px;border-bottom:1px solid rgba(201,162,74,.25);font-size:.85rem}
+@media (prefers-reduced-motion:reduce){#lwRotor{transition-duration:.6s}.lw-bulb{animation:none}}
+</style>
+<div id="lw" role="dialog" aria-modal="true" aria-labelledby="lwTitle">
+  <button class="lw-x" onclick="closeWheel()" aria-label="إغلاق">&times;</button>
+  <div class="lw-in">
+    <h2 id="lwTitle">عجلة الحظ</h2>
+    <div id="lwSub"></div>
+    <div id="lwStage">
+      <svg viewBox="0 0 400 400">
+        <defs>
+          <linearGradient id="lwGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff0b0"/><stop offset=".35" stop-color="#d9a93a"/><stop offset=".65" stop-color="#8c6215"/><stop offset="1" stop-color="#f7d775"/></linearGradient>
+          <radialGradient id="lwShade" cx=".5" cy=".5" r=".5"><stop offset=".55" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".45"/></radialGradient>
+        </defs>
+        <circle cx="200" cy="200" r="197" fill="url(#lwGold)"/>
+        <circle cx="200" cy="200" r="180" fill="#120d03"/>
+        <g id="lwRotor"></g>
+        <circle cx="200" cy="200" r="172" fill="url(#lwShade)" pointer-events="none"/>
+        <g id="lwBulbs"></g>
+        <circle cx="200" cy="200" r="40" fill="url(#lwGold)"/>
+        <circle cx="200" cy="200" r="30" fill="#0b2b25"/>
+        <path d="M182 210l-3-23 12 10 9-17 9 17 12-10-3 23z" fill="url(#lwGold)"/>
+        <path d="M200 52L181 6h38z" fill="url(#lwGold)" stroke="#3a2805" stroke-width="2"/>
+        <circle cx="200" cy="15" r="5" fill="#b91c1c"/>
+      </svg>
+    </div>
+    <div class="lw-msg" id="lwMsg" aria-live="polite"></div>
+    <div id="lwAuth"><input type="password" id="lwPass" placeholder="كلمة السر" autocomplete="current-password"><button onclick="lwConfirm()">تأكيد</button></div>
+    <button class="lw-go" id="lwGo" onclick="lwSpin()" disabled>لف العجلة</button>
+    <div id="lwLog" style="margin-top:22px"></div>
+  </div>
+</div>
+<script>
+(function(){
+  var rawFetch = window.fetch, state = null, angle = 0, busy = false;
+  function el(id){ return document.getElementById(id); }
+  function saveToken(email, token){ localStorage.setItem('wheelAuth', JSON.stringify({email: email, token: token})); }
+  window.fetch = function(input, init){
+    var p = rawFetch.apply(this, arguments);
+    if (typeof input === 'string' && ['/api/login','/api/register','/api/google_login'].indexOf(input) > -1) {
+      p.then(function(r){ return r.clone().json(); }).then(function(d){
+        if (!d.wheel_token) return;
+        var email = d.email || JSON.parse(init.body).email;
+        saveToken(String(email).trim(), d.wheel_token);
+      }).catch(function(){});
+    }
+    return p;
+  };
+  function call(path, extra){
+    var email = localStorage.getItem('loggedInUserEmail') || '', a = {};
+    try { a = JSON.parse(localStorage.getItem('wheelAuth') || '{}'); } catch(e) {}
+    var body = Object.assign({email: email, token: a.email === email ? a.token : ''}, extra || {});
+    return rawFetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)}).then(function(r){ return r.json(); });
+  }
+  function node(tag, attrs, text){
+    var n = document.createElementNS('http://www.w3.org/2000/svg', tag);
+    for (var k in attrs) n.setAttribute(k, attrs[k]);
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function pt(deg, r){ var a = (deg - 90) * Math.PI / 180; return (200 + r*Math.cos(a)) + ' ' + (200 + r*Math.sin(a)); }
+  function draw(segs){
+    var rot = el('lwRotor'), bulbs = el('lwBulbs'), step = 360 / segs.length;
+    rot.textContent = ''; bulbs.textContent = '';
+    segs.forEach(function(s, i){
+      var a = i*step, b = a+step;
+      rot.appendChild(node('path', {d:'M200 200L'+pt(a,172)+'A172 172 0 0 1 '+pt(b,172)+'Z', fill:s.color, stroke:'#e9c66a', 'stroke-width':2}));
+      var mid = a + step/2;
+      rot.appendChild(node('text', {x:200, y:90, transform:'rotate('+mid+' 200 200) rotate(-90 200 90)', fill:'#fff', 'font-size': segs.length > 8 ? 13 : 16, 'font-weight':800, 'text-anchor':'middle', 'dominant-baseline':'middle', direction:'rtl'}, s.label));
+    });
+    for (var i=0;i<24;i++){ var xy = pt(i*15, 188.5).split(' '); bulbs.appendChild(node('circle', {'class':'lw-bulb', cx:xy[0], cy:xy[1], r:4})); }
+  }
+  function render(d){
+    state = d;
+    el('lwAuth').style.display = 'none';
+    el('lwTitle').textContent = d.title;
+    el('lwSub').textContent = d.bonus ? 'عندك ' + d.bonus + ' لفة إضافية' : d.free ? 'عندك ' + d.free + ' لفة مجانية اليوم' : d.cost ? 'سعر اللفة ' + d.cost + '$' : '';
+    el('lwGo').textContent = d.mode === 'paid' ? 'لف العجلة (' + d.cost + '$)' : 'لف العجلة';
+    el('lwGo').disabled = !d.enabled || !d.mode;
+    el('lwLog').textContent = '';
+    d.history.forEach(function(h){
+      var row = document.createElement('div');
+      [h.label, h.date].forEach(function(t){ var s = document.createElement('span'); s.textContent = t; row.appendChild(s); });
+      el('lwLog').appendChild(row);
+    });
+  }
+  function fail(d){
+    el('lwMsg').textContent = d.message || 'حدث خطأ، حاول مرة أخرى';
+    if (d.code === 'auth') { el('lwAuth').style.display = 'flex'; el('lwGo').disabled = true; }
+  }
+  function offline(){ el('lwMsg').textContent = 'تعذر الاتصال بالخادم، أغلق العجلة وافتحها من جديد'; }
+  function load(){
+    call('/api/wheel/status').then(function(d){
+      if (d.status !== 'success') return fail(d);
+      draw(d.segments); render(d);
+      el('lwMsg').textContent = !d.enabled ? 'العجلة متوقفة حالياً' : d.reason;
+    }).catch(offline);
+  }
+  window.openWheel = function(){
+    var sb = el('sidebar');
+    if (sb && sb.classList.contains('active')) toggleSidebar();
+    el('lw').classList.add('on');
+    if (!busy) { el('lwMsg').textContent = ''; load(); }
+  };
+  window.closeWheel = function(){ el('lw').classList.remove('on'); };
+  window.lwConfirm = function(){
+    var email = localStorage.getItem('loggedInUserEmail');
+    fetch('/api/login', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({email: email, password: el('lwPass').value})})
+      .then(function(r){ return r.json(); }).then(function(d){
+        if (d.status !== 'success') { el('lwMsg').textContent = d.message; return; }
+        saveToken(email, d.wheel_token); el('lwPass').value = ''; el('lwMsg').textContent = ''; load();
+      }).catch(offline);
+  };
+  window.lwSpin = function(){
+    if (busy || !state) return;
+    busy = true; el('lwGo').disabled = true; el('lwMsg').textContent = '';
+    call('/api/wheel/spin', {accept_cost: state.cost}).then(function(d){
+      if (d.status !== 'success') { busy = false; fail(d); if (d.code !== 'auth') load(); return; }
+      draw(d.segments);
+      var step = 360 / d.segments.length, target = 360 - (d.index*step + step/2);
+      angle += 360*6 + ((target - angle % 360) + 360) % 360;
+      el('lwRotor').style.transform = 'rotate(' + angle + 'deg)';
+      var ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 700 : 5700;
+      setTimeout(function(){
+        busy = false; render(d);
+        var t = d.prize.type;
+        el('lwMsg').textContent = t === 'none' ? d.prize.label : 'مبروك! ربحت ' + d.prize.label + (t === 'gift' ? ' وبيتم تسليمها من الإدارة' : '');
+        applyLoggedInState(localStorage.getItem('loggedInUserEmail'), d.balance, d.user_id);
+      }, ms);
+    }).catch(function(){ busy = false; offline(); });
+  };
+})();
+</script>
 </body>
 </html>
 """
@@ -10978,6 +11138,14 @@ ADMIN_HTML_CONTENT = """
             </div>
 
             <div class="sidebar-search"><svg class="ic"><use href="#i-search"/></svg><input type="text" id="sidebarSearchInput" placeholder="ابحث عن خيار... (Ctrl+K)" autocomplete="off"></div>
+
+            <button class="admin-menu-btn" onclick="toggleSubMenu('wheelMenu')">
+                <span>عجلة الحظ</span>
+                <span><svg class="ic"><use href="#i-chevron"/></svg></span>
+            </button>
+            <div class="sub-menu" id="wheelMenu">
+                <button class="sub-menu-btn" onclick="openWheelAdmin()">إعدادات العجلة والسجل</button>
+            </div>
 
             <button class="admin-menu-btn" onclick="toggleSubMenu('settingsMenu')">
                 <span>إعدادات الموقع</span>
@@ -21373,6 +21541,125 @@ window.updateDockBadges = function (deposits, orders) {
     setInterval(function () { refresh().catch(function () {}); }, 5000);
 })();
 </script>
+<style>
+#lwa{position:fixed;inset:0;z-index:99990;display:none;overflow-y:auto;direction:rtl;background:#06090a;color:#f4f4f5;font-family:Cairo,sans-serif;padding:calc(16px + env(safe-area-inset-top,0px)) 14px 60px}
+#lwa.on{display:block}
+#lwa .w{max-width:760px;margin:auto}
+#lwa h2,#lwa h3{color:#f5d67b}
+#lwa .card{border:1px solid #3f3414;border-radius:16px;padding:14px;margin-bottom:14px;background:#0d1211}
+#lwa .g{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+#lwa label{font-size:.8rem;display:block}
+#lwa input,#lwa select{width:100%;box-sizing:border-box;padding:9px;border-radius:10px;border:1px solid #3f3f46;background:#000;color:#fff}
+#lwa input[type=checkbox]{width:auto}
+#lwa button{border:0;border-radius:10px;padding:10px 16px;background:#e0b13e;color:#1c1300;font-weight:800;cursor:pointer}
+#lwa .seg{display:grid;grid-template-columns:2fr 1.5fr 1fr 1fr 52px 44px;gap:6px;margin-bottom:6px;align-items:end}
+#lwa .row{display:flex;justify-content:space-between;gap:8px;padding:7px 0;border-bottom:1px solid #27272a;font-size:.82rem;flex-wrap:wrap}
+@media(max-width:560px){#lwa .seg{grid-template-columns:1fr 1fr 1fr}}
+</style>
+<div id="lwa">
+  <div class="w">
+    <button onclick="document.getElementById('lwa').classList.remove('on')">رجوع</button>
+    <h2>عجلة الحظ</h2>
+    <div class="card" id="lwaStats"></div>
+    <div class="card">
+      <label><input type="checkbox" id="lwa_enabled"> تشغيل العجلة للزبائن</label>
+      <label><input type="checkbox" id="lwa_notify"> إشعار تلغرام مع كل لفة</label>
+      <div class="g">
+        <label>العنوان<input id="lwa_title"></label>
+        <label>سعر اللفة $ (0 = ما في لفات مدفوعة)<input type="number" step="any" id="lwa_spin_cost"></label>
+        <label>لفات مجانية باليوم<input type="number" id="lwa_free_per_day"></label>
+        <label>أقصى لفات مدفوعة باليوم (0 = بلا حد)<input type="number" id="lwa_paid_per_day"></label>
+        <label>سقف جوائز الرصيد باليوم $ (0 = بلا حد)<input type="number" step="any" id="lwa_daily_budget"></label>
+        <label>طلبات مكتملة مطلوبة<input type="number" id="lwa_min_orders"></label>
+        <label>لفات مجانية لكل IP باليوم (0 = بلا حد)<input type="number" id="lwa_ip_free_per_day"></label>
+      </div>
+    </div>
+    <div class="card">
+      <h3>الخانات</h3>
+      <p style="font-size:.8rem">الوزن بيحدد الاحتمال: كل ما كبر، طلعت الخانة أكتر. القيمة هي مبلغ الرصيد أو عدد اللفات.</p>
+      <div id="lwaSegs"></div>
+      <button onclick="lwaAdd()">إضافة خانة</button>
+    </div>
+    <button onclick="lwaSave()" style="width:100%">حفظ الإعدادات</button>
+    <p id="lwaMsg" aria-live="polite"></p>
+    <div class="card"><h3>منح لفات إضافية</h3>
+      <div class="g"><input id="lwaUser" placeholder="الإيميل أو رقم الحساب"><input type="number" id="lwaCount" placeholder="عدد اللفات"><button onclick="lwaGrant()">منح</button></div>
+    </div>
+    <div class="card"><h3>هدايا بانتظار التسليم</h3><div id="lwaPending"></div></div>
+    <div class="card"><h3>آخر 50 لفة</h3><div id="lwaHist"></div></div>
+  </div>
+</div>
+<script>
+(function(){
+  var FIELDS = ['title','spin_cost','free_per_day','paid_per_day','daily_budget','min_orders','ip_free_per_day'];
+  var TYPES = [['balance','رصيد'],['spin','لفة إضافية'],['gift','هدية يدوية'],['none','بدون جائزة']];
+  function el(id){ return document.getElementById(id); }
+  function call(path, body){
+    return fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {})}).then(function(r){ return r.json(); });
+  }
+  function make(tag, text){ var n = document.createElement(tag); if (text !== undefined) n.textContent = text; return n; }
+  window.lwaAdd = function(s){
+    if (el('lwaSegs').children.length >= 12) return;
+    s = s || {label:'', type:'none', value:0, weight:1, color:'#0f766e'};
+    var row = make('div'); row.className = 'seg';
+    function field(key, caption, input){ var l = make('label', caption); input.setAttribute('data-k', key); input.value = s[key]; l.appendChild(input); row.appendChild(l); }
+    function inp(type){ var i = make('input'); i.type = type; i.step = 'any'; return i; }
+    var sel = make('select');
+    TYPES.forEach(function(t){ var o = make('option', t[1]); o.value = t[0]; sel.appendChild(o); });
+    field('label','الاسم',inp('text')); field('type','النوع',sel); field('value','القيمة',inp('number'));
+    field('weight','الوزن',inp('number')); field('color','اللون',inp('color'));
+    var del = make('button','×'); del.onclick = function(){ row.remove(); }; row.appendChild(del);
+    el('lwaSegs').appendChild(row);
+  };
+  function lists(d){
+    el('lwaStats').textContent = 'اليوم: ' + d.stats.spins + ' لفة، جوائز ' + d.stats.won + '$، مدخول اللفات ' + d.stats.paid + '$';
+    [['lwaPending', d.pending], ['lwaHist', d.history]].forEach(function(pair){
+      var box = el(pair[0]); box.textContent = pair[1].length ? '' : 'ما في شي لسا';
+      pair[1].forEach(function(h){
+        var row = make('div'); row.className = 'row';
+        row.appendChild(make('span', h.email)); row.appendChild(make('span', h.label)); row.appendChild(make('span', h.date));
+        if (pair[0] === 'lwaPending') {
+          var b = make('button','تم التسليم');
+          b.onclick = function(){ call('/api/wheel_admin_delivered', {id: h.id}).then(function(r){ if (r.status === 'success') lists(r); }); };
+          row.appendChild(b);
+        }
+        box.appendChild(row);
+      });
+    });
+  }
+  function fill(d){
+    var c = d.config;
+    el('lwa_enabled').checked = c.enabled; el('lwa_notify').checked = c.notify;
+    FIELDS.forEach(function(k){ el('lwa_' + k).value = c[k]; });
+    el('lwaSegs').textContent = ''; c.segments.forEach(window.lwaAdd); lists(d);
+  }
+  function done(ok){
+    return function(d){
+      if (d.status !== 'success') { el('lwaMsg').textContent = d.message; alert(d.message); return; }
+      ok(d);
+    };
+  }
+  window.openWheelAdmin = function(){
+    var sb = el('sidebar');
+    if (sb && sb.classList.contains('active')) toggleSidebar();
+    el('lwaMsg').textContent = ''; el('lwaSegs').textContent = '';
+    el('lwa').classList.add('on');
+    call('/api/wheel_admin_get').then(done(fill));
+  };
+  window.lwaSave = function(){
+    var c = {enabled: el('lwa_enabled').checked, notify: el('lwa_notify').checked};
+    FIELDS.forEach(function(k){ c[k] = el('lwa_' + k).value; });
+    c.segments = Array.prototype.map.call(el('lwaSegs').children, function(row){
+      var s = {}; row.querySelectorAll('[data-k]').forEach(function(i){ s[i.getAttribute('data-k')] = i.value; }); return s;
+    });
+    if (!c.segments.length) return;
+    call('/api/wheel_admin_save', {config: c}).then(done(function(d){ fill(d); el('lwaMsg').textContent = 'تم الحفظ'; }));
+  };
+  window.lwaGrant = function(){
+    call('/api/wheel_admin_grant', {user: el('lwaUser').value, count: el('lwaCount').value}).then(done(function(d){ lists(d); el('lwaMsg').textContent = 'تم منح اللفات'; }));
+  };
+})();
+</script>
 </body>
 </html>
 """
@@ -24145,6 +24432,10 @@ ADMIN_PATH_PERMS = {
     "/api/tg_notify_save": "settings",
     "/api/tg_notify_test": "settings",
     "/api/manage_balance": "balance",
+    "/api/wheel_admin_get": "balance",
+    "/api/wheel_admin_save": "balance",
+    "/api/wheel_admin_grant": "balance",
+    "/api/wheel_admin_delivered": "balance",
     "/api/add_category": "products",
     "/api/delete_category": "products",
     "/api/add_product": "products",
@@ -24205,6 +24496,9 @@ ADMIN_ACTION_LABELS = {
     "/api/auto_deposit_toggle": "تفعيل/إيقاف إيداع تلقائي",
     "/api/tg_notify_save": "حفظ إعدادات الإشعارات",
     "/api/manage_balance": "تعديل رصيد مستخدم",
+    "/api/wheel_admin_save": "تعديل إعدادات عجلة الحظ",
+    "/api/wheel_admin_grant": "منح لفات في العجلة",
+    "/api/wheel_admin_delivered": "تسليم هدية من العجلة",
     "/api/add_category": "إضافة قسم",
     "/api/delete_category": "حذف قسم",
     "/api/add_product": "إضافة منتج",
@@ -24364,7 +24658,7 @@ def google_login_process(d, user_ip):
         record_user_ip(key, user_ip, "signup" if created else "login")
         out = {"status": "success", "email": key, "balance": round(float(u.get("balance", 0)), 10),
                "user_id": u.get("id", 1001), "profile_completed": bool(u.get("profile_completed", False)),
-               "new_user": created}
+               "new_user": created, "wheel_token": wheel_token(key)}
     if created:
         try:
             send_telegram_new_user_notification(email=key, password="تسجيل بواسطة Google", phone="لم يتم إدخاله بعد",
@@ -25506,6 +25800,225 @@ def auto_deposit_admin_action(path, data):
 
 
 _HTML_CACHE = {}
+
+
+# ==================================================
+# عجلة الحظ (كل القرار والحساب من السيرفر)
+# ==================================================
+import math
+import secrets as _wheel_secrets
+
+WHEEL_FILE = "lucky_wheel.json"
+WHEEL_TOKEN_TTL = 30 * 24 * 3600
+WHEEL_DEFAULT_CONFIG = {
+    "enabled": False, "title": "عجلة الحظ", "notify": True,
+    "spin_cost": 0, "free_per_day": 1, "paid_per_day": 10,
+    "daily_budget": 5, "min_orders": 0, "ip_free_per_day": 3,
+    "segments": [
+        {"label": "0.10$", "type": "balance", "value": 0.1, "weight": 20, "color": "#0f766e"},
+        {"label": "حظ أوفر", "type": "none", "value": 0, "weight": 35, "color": "#1f2937"},
+        {"label": "0.25$", "type": "balance", "value": 0.25, "weight": 10, "color": "#1d4ed8"},
+        {"label": "لفة إضافية", "type": "spin", "value": 1, "weight": 10, "color": "#7e22ce"},
+        {"label": "0.50$", "type": "balance", "value": 0.5, "weight": 4, "color": "#be123c"},
+        {"label": "حظ أوفر", "type": "none", "value": 0, "weight": 20, "color": "#1f2937"},
+        {"label": "1$", "type": "balance", "value": 1, "weight": 1, "color": "#a16207"},
+        {"label": "هدية", "type": "gift", "value": 0, "weight": 0, "color": "#9d174d"},
+    ],
+}
+WHEEL_DATA = load_json_file(WHEEL_FILE, {"config": WHEEL_DEFAULT_CONFIG, "history": [], "bonus": {},
+                                         "secret": _wheel_secrets.token_hex(32), "seq": 0})
+if not WHEEL_DATA.get("secret"):
+    WHEEL_DATA["secret"] = _wheel_secrets.token_hex(32)
+save_json_file(WHEEL_FILE, WHEEL_DATA)
+
+
+def wheel_token(email):
+    """توكن موقّع بيثبت إن صاحب الطلب سجّل دخول فعلاً (بيبطل إذا تغيرت كلمة السر)."""
+    exp = int(time.time()) + WHEEL_TOKEN_TTL
+    pw = str((USERS_DATA.get(email) or {}).get("password", ""))
+    sig = hmac.new(WHEEL_DATA["secret"].encode(), ("%s|%s|%d" % (email, pw, exp)).encode("utf-8"), "sha256").hexdigest()
+    return "%d.%s" % (exp, sig)
+
+
+def _wheel_token_ok(email, token):
+    try:
+        exp_s, sig = str(token).split(".", 1)
+        exp = int(exp_s)
+        if email not in USERS_DATA or exp < time.time():
+            return False
+        pw = str(USERS_DATA[email].get("password", ""))
+        good = hmac.new(WHEEL_DATA["secret"].encode(), ("%s|%s|%d" % (email, pw, exp)).encode("utf-8"), "sha256").hexdigest()
+        return hmac.compare_digest(good.encode(), sig.encode("utf-8"))
+    except Exception:
+        return False
+
+
+def _wheel_state(email, ip):
+    cfg = WHEEL_DATA["config"]
+    today = datetime.now().strftime("%Y-%m-%d")
+    todays = [h for h in WHEEL_DATA["history"] if h["date"].startswith(today)]
+    mine = [h for h in todays if h["email"] == email]
+    done = sum(1 for o in list(ORDERS_DATA) if o.get("email") == email and o.get("status") == "مكتملة")
+    free = max(0, int(cfg["free_per_day"]) - sum(1 for h in mine if h["mode"] == "free"))
+    if cfg["ip_free_per_day"] and sum(1 for h in todays if h.get("ip") == ip and h["mode"] == "free") >= cfg["ip_free_per_day"]:
+        free = 0
+    bonus = int(WHEEL_DATA["bonus"].get(email, 0))
+    paid_used = sum(1 for h in mine if h["mode"] == "paid")
+    paid_ok = cfg["spin_cost"] > 0 and (not cfg["paid_per_day"] or paid_used < cfg["paid_per_day"])
+    mode = "bonus" if bonus else "free" if free else "paid" if paid_ok else ""
+    reason = ""
+    if done < cfg["min_orders"] and not bonus:
+        mode, reason = "", "العجلة بتفتح بعد %d طلبات مكتملة (عندك %d)" % (cfg["min_orders"], done)
+    elif not mode:
+        reason = "خلصت لفاتك لليوم، ارجع بكرا"
+    return {"mode": mode, "reason": reason, "free": free, "bonus": bonus, "today": todays}
+
+
+def _wheel_public(email, ip):
+    cfg, st = WHEEL_DATA["config"], _wheel_state(email, ip)
+    u = USERS_DATA[email]
+    mine = [h for h in WHEEL_DATA["history"] if h["email"] == email][-5:]
+    return {"status": "success", "enabled": cfg["enabled"], "title": cfg["title"], "cost": cfg["spin_cost"],
+            "segments": [{"label": g["label"], "color": g["color"]} for g in cfg["segments"]],
+            "mode": st["mode"], "reason": st["reason"], "free": st["free"], "bonus": st["bonus"],
+            "balance": round(float(u.get("balance", 0)), 10), "user_id": u.get("id", 1001),
+            "history": [{"label": h["label"], "date": h["date"]} for h in reversed(mine)]}
+
+
+def _wheel_notify(entry, balance):
+    try:
+        if not WHEEL_DATA["config"].get("notify"):
+            return
+        tok, chat = tg_notify_target("wheel")
+        if not tok or not chat:
+            return
+        modes = {"free": "مجانية", "paid": "مدفوعة (%g$)" % entry["cost"], "bonus": "إضافية"}
+        text = ("🎡 <b>عجلة الحظ</b>\n👤 %s\n🎁 النتيجة: <b>%s</b>\n🎟 اللفة: %s\n💰 الرصيد: %g$\n🌐 %s\n🕒 %s"
+                % (html_lib.escape(entry["email"]), html_lib.escape(entry["label"]), modes[entry["mode"]],
+                   balance, html_lib.escape(str(entry["ip"])), entry["date"]))
+        if entry["type"] == "gift":
+            text += "\n⚠️ هدية بدها تسليم يدوي"
+        threading.Thread(target=_tg_api, args=(tok, "sendMessage", {"chat_id": chat, "text": text, "parse_mode": "HTML"}),
+                         daemon=True).start()
+    except Exception as e:
+        logging.error("wheel notify: %s" % e)
+
+
+def wheel_user_api(path, data, ip):
+    data = data if isinstance(data, dict) else {}
+    email = str(data.get("email") or "").strip()
+    if not _wheel_token_ok(email, data.get("token")):
+        return {"status": "error", "code": "auth", "message": "أكد كلمة السر لتفتح العجلة"}
+    with DATA_LOCK:
+        cfg = WHEEL_DATA["config"]
+        if path == "/api/wheel/status":
+            return _wheel_public(email, ip)
+        if not cfg["enabled"]:
+            return {"status": "error", "message": "العجلة متوقفة حالياً"}
+        st = _wheel_state(email, ip)
+        mode = st["mode"]
+        if not mode:
+            return {"status": "error", "message": st["reason"]}
+        cost = float(cfg["spin_cost"]) if mode == "paid" else 0.0
+        balance = round(float(USERS_DATA[email].get("balance", 0)), 10)
+        if mode == "paid":
+            if data.get("accept_cost") != cfg["spin_cost"]:
+                return {"status": "error", "message": "تأكد من سعر اللفة وحاول مرة تانية"}
+            if balance < cost:
+                return {"status": "error", "message": "رصيدك ما بيكفي للفة"}
+        spent = sum(h.get("won", 0) for h in st["today"])
+        weights = []
+        for g in cfg["segments"]:
+            over = g["type"] == "balance" and cfg["daily_budget"] and spent + g["value"] > cfg["daily_budget"] + 1e-9
+            weights.append(0 if over else int(round(g["weight"] * 100)))
+        total = sum(weights)
+        if total <= 0:
+            return {"status": "error", "message": "خلصت جوائز اليوم، ارجع بكرا"}
+        pick, idx = _wheel_secrets.randbelow(total), 0
+        while pick >= weights[idx]:
+            pick -= weights[idx]
+            idx += 1
+        seg = cfg["segments"][idx]
+        won = float(seg["value"]) if seg["type"] == "balance" else 0.0
+        if mode == "bonus":
+            WHEEL_DATA["bonus"][email] = max(0, st["bonus"] - 1)
+        if seg["type"] == "spin":
+            WHEEL_DATA["bonus"][email] = int(WHEEL_DATA["bonus"].get(email, 0)) + int(seg["value"])
+        delta = round(won - cost, 10)
+        if delta:
+            balance = round(balance + delta, 10)
+            USERS_DATA[email]["balance"] = balance
+            save_json_file(USERS_FILE, USERS_DATA)
+            BALANCE_ADJ_DATA.append({"email": email, "amount": delta, "source": "wheel",
+                                     "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
+            del BALANCE_ADJ_DATA[:-20000]
+            save_json_file(BALANCE_ADJ_FILE, BALANCE_ADJ_DATA)
+        WHEEL_DATA["seq"] += 1
+        entry = {"id": WHEEL_DATA["seq"], "email": email, "label": seg["label"], "type": seg["type"], "mode": mode,
+                 "cost": cost, "won": won, "ip": ip, "delivered": seg["type"] != "gift",
+                 "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S")}
+        WHEEL_DATA["history"].append(entry)
+        del WHEEL_DATA["history"][:-20000]
+        save_json_file(WHEEL_FILE, WHEEL_DATA)
+        out = _wheel_public(email, ip)
+        out.update({"index": idx, "prize": {"label": seg["label"], "type": seg["type"]}})
+    _wheel_notify(entry, balance)
+    return out
+
+
+def _wheel_num(v, hi=1000000.0):
+    n = float(v or 0)
+    if not math.isfinite(n) or n < 0 or n > hi:
+        raise ValueError("رقم غير صالح")
+    return n
+
+
+def wheel_admin_api(path, data):
+    with DATA_LOCK:
+        try:
+            if path == "/api/wheel_admin_save":
+                c = data.get("config") or {}
+                segs = []
+                for g in c.get("segments") or []:
+                    color = str(g.get("color", ""))
+                    kind = g.get("type")
+                    label = str(g.get("label", "")).strip()[:24]
+                    if not label or kind not in ("balance", "spin", "gift", "none") or not re.match(r"^#[0-9a-fA-F]{6}$", color):
+                        raise ValueError("تأكد من اسم ونوع ولون كل خانة")
+                    value = _wheel_num(g.get("value"), 10000)
+                    if kind == "spin":
+                        value = max(1, min(5, int(value)))
+                    segs.append({"label": label, "type": kind, "value": value, "color": color,
+                                 "weight": _wheel_num(g.get("weight"), 100000)})
+                if not 2 <= len(segs) <= 12 or sum(int(round(g["weight"] * 100)) for g in segs) <= 0:
+                    raise ValueError("لازم من خانتين لـ 12 خانة، ووحدة على الأقل وزنها أكبر من صفر")
+                new = {"enabled": c.get("enabled") is True, "notify": c.get("notify") is True,
+                       "title": str(c.get("title") or "عجلة الحظ").strip()[:40], "segments": segs,
+                       "spin_cost": _wheel_num(c.get("spin_cost")), "daily_budget": _wheel_num(c.get("daily_budget"))}
+                for k in ("free_per_day", "paid_per_day", "min_orders", "ip_free_per_day"):
+                    new[k] = int(_wheel_num(c.get(k)))
+                WHEEL_DATA["config"] = new
+            elif path == "/api/wheel_admin_grant":
+                who = str(data.get("user") or "").strip().lower()
+                email = next((e for e, u in USERS_DATA.items() if e.lower() == who or str(u.get("id", "")) == who), None)
+                if not email:
+                    raise ValueError("المستخدم غير موجود")
+                WHEEL_DATA["bonus"][email] = int(_wheel_num(data.get("count"), 100))
+            elif path == "/api/wheel_admin_delivered":
+                for h in WHEEL_DATA["history"]:
+                    if h["id"] == data.get("id"):
+                        h["delivered"] = True
+        except (ValueError, TypeError, AttributeError) as e:
+            return {"status": "error", "message": str(e)}
+        if path != "/api/wheel_admin_get":
+            save_json_file(WHEEL_FILE, WHEEL_DATA)
+        today = datetime.now().strftime("%Y-%m-%d")
+        t = [h for h in WHEEL_DATA["history"] if h["date"].startswith(today)]
+        pending = [h for h in WHEEL_DATA["history"] if not h["delivered"]]
+        return {"status": "success", "config": WHEEL_DATA["config"],
+                "stats": {"spins": len(t), "won": round(sum(h["won"] for h in t), 4),
+                          "paid": round(sum(h["cost"] for h in t), 4)},
+                "pending": pending[-50:], "history": list(reversed(WHEEL_DATA["history"][-50:]))}
 
 
 class WebAppHandler(BaseHTTPRequestHandler):
@@ -26832,6 +27345,16 @@ self.addEventListener('fetch', event => {
                 and not self._maint_passthrough(self.path.split("?")[0]):
             self._maint_block_json()
             return
+        if self.path in ("/api/wheel/status", "/api/wheel/spin"):
+            self._reply_json(wheel_user_api(self.path, data, self._client_ip()))
+            return
+        if self.path.startswith("/api/wheel_admin_"):
+            # الصلاحية انفحصت فوق بـ _handle_admin_post
+            if isinstance(data, dict) and data.get("__gate_ok") is True:
+                self._reply_json(wheel_admin_api(self.path, data))
+            else:
+                self._reply_json({"status": "error", "message": "غير مسموح"}, 403)
+            return
         if self.path in IMAGE_FILE_PATHS and isinstance(data, dict):
             _img = data.get('image')
             if isinstance(_img, str) and _img.startswith('data:image/'):
@@ -26957,7 +27480,7 @@ self.addEventListener('fetch', event => {
             self.send_response(200)
             self.send_header("Content-type", "application/json; charset=utf-8")
             self.end_headers()
-            self.wfile.write(json.dumps({"status": "success", "balance": 0, "user_id": new_user_id, "profile_completed": False}).encode("utf-8"))
+            self.wfile.write(json.dumps({"status": "success", "balance": 0, "user_id": new_user_id, "profile_completed": False, "wheel_token": wheel_token(email)}).encode("utf-8"))
 
         elif self.path == "/api/complete_profile":
             email = data.get('email', '').strip()
@@ -27023,7 +27546,8 @@ self.addEventListener('fetch', event => {
                 "status": "success", 
                 "balance": user_balance, 
                 "user_id": user_id,
-                "profile_completed": prof_comp
+                "profile_completed": prof_comp,
+                "wheel_token": wheel_token(email)
             }).encode("utf-8"))
 
         elif self.path == "/api/update_google_settings":
