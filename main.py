@@ -1187,6 +1187,80 @@ def send_telegram_fingerprint_notification(email, user_ip):
         logging.error("fingerprint notify: %s" % type(e).__name__)
 
 
+# ===== دردشة الدعم داخل الموقع =====
+CHAT_FILE = "support_chats.json"
+CHAT_DATA = load_json_file(CHAT_FILE, {})
+CHAT_LOCK = threading.Lock()
+_CHAT_RATE = {}
+
+def _chat_notify_admin(email):
+    tok, chat = tg_notify_target("orders")
+    if not tok or not chat:
+        return
+    try:
+        payload = json.dumps({"chat_id": chat, "text": "💬 رسالة دعم جديدة بالموقع\nمن: %s\nرد عليها من لوحة الأدمن." % (email or "زائر")}).encode("utf-8")
+        req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendMessage", data=payload,
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        urllib.request.urlopen(req, timeout=8).close()
+    except Exception as e:
+        logging.error("chat notify: %s" % type(e).__name__)
+
+def chat_api(path, data, ip):
+    now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    text = str(data.get("text") or "").strip()[:1000]
+    if path in ("/api/chat_send", "/api/chat_fetch"):
+        # الزبون ما بيوصل لمحادثته إلا برمز سري محفوظ بجهازه
+        token = str(data.get("token") or "")
+        if len(token) < 32:
+            return {"status": "error", "message": "طلب غير صالح"}
+        cid = hashlib.sha256(token.encode("utf-8")).hexdigest()
+        with CHAT_LOCK:
+            c = CHAT_DATA.get(cid)
+            if path == "/api/chat_fetch":
+                if c and data.get("seen") is True and c.get("unread_user"):
+                    c["unread_user"] = 0
+                    save_json_file(CHAT_FILE, CHAT_DATA)
+                return {"status": "success", "messages": list(c["msgs"]) if c else [],
+                        "unread": c.get("unread_user", 0) if c else 0}
+            if not text:
+                return {"status": "error", "message": "اكتب رسالتك"}
+            recent = [t for t in _CHAT_RATE.get(ip, []) if time.time() - t < 60]
+            if len(recent) >= 15:
+                return {"status": "error", "message": "استنى شوي وجرب من جديد"}
+            _CHAT_RATE[ip] = recent + [time.time()]
+            if c is None:
+                if len(CHAT_DATA) >= 2000:
+                    CHAT_DATA.pop(min(CHAT_DATA, key=lambda k: CHAT_DATA[k].get("ts", 0)))
+                c = CHAT_DATA[cid] = {"email": "", "msgs": [], "unread_admin": 0, "unread_user": 0}
+            email = str(data.get("email") or "")[:120]
+            if email in USERS_DATA:
+                c["email"] = email
+            first_unread = not c["unread_admin"]
+            c["msgs"] = (c["msgs"] + [{"from": "user", "text": text, "t": now}])[-200:]
+            c["unread_admin"] += 1
+            c["ts"] = time.time()
+            save_json_file(CHAT_FILE, CHAT_DATA)
+        if first_unread:
+            threading.Thread(target=_chat_notify_admin, args=(c["email"],), daemon=True).start()
+        return {"status": "success"}
+    with CHAT_LOCK:
+        if path == "/api/chat_admin_list":
+            rows = sorted(CHAT_DATA.items(), key=lambda kv: kv[1].get("ts", 0), reverse=True)
+            return {"status": "success", "chats": [
+                {"id": k, "email": v.get("email", ""), "unread": v.get("unread_admin", 0),
+                 "last": v["msgs"][-1]["text"][:60] if v["msgs"] else ""} for k, v in rows[:200]]}
+        c = CHAT_DATA.get(str(data.get("id") or ""))
+        if c is None:
+            return {"status": "error", "message": "المحادثة غير موجودة"}
+        if path == "/api/chat_admin_reply" and text:
+            c["msgs"] = (c["msgs"] + [{"from": "admin", "text": text, "t": now}])[-200:]
+            c["unread_user"] = c.get("unread_user", 0) + 1
+            c["ts"] = time.time()
+        c["unread_admin"] = 0
+        save_json_file(CHAT_FILE, CHAT_DATA)
+        return {"status": "success", "messages": list(c["msgs"])}
+
+
 def tg_notify_target(kind):
     """يرجّع (token, chat_id) لإرسال إشعار من هذا النوع. فاضي = معطّل أو غير مضبوط."""
     try:
@@ -3578,6 +3652,23 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             color: #f87171 !important; border: 1px solid rgba(220, 38, 38, 0.3);
         }
 
+        /* زر الدعم العائم (ذهبي فخم) */
+        .sup-fab {
+            position: fixed; left: 16px; bottom: calc(var(--bottom-nav-height) + 16px + env(safe-area-inset-bottom, 0px));
+            width: 60px; height: 60px; padding: 0; border-radius: 50%; z-index: 4000; cursor: pointer;
+            display: flex; align-items: center; justify-content: center; color: #f6d27a;
+            border: 2px solid transparent;
+            background: radial-gradient(circle at 30% 25%, #2b2740, #0c0b14 70%) padding-box,
+                        linear-gradient(135deg, #fff1b8, #d9a33e 40%, #8a5a14 65%, #ffe08a) border-box;
+            box-shadow: 0 8px 24px rgba(0,0,0,0.45), 0 0 18px rgba(217,163,62,0.45);
+        }
+        .sup-fab::after { content: ""; position: absolute; inset: -6px; border-radius: 50%; border: 1.5px solid rgba(246,210,122,0.7); animation: supRing 2.4s ease-out infinite; pointer-events: none; }
+        .sup-fab:active { transform: scale(0.92); }
+        @keyframes supRing { 0% { transform: scale(0.9); opacity: 1; } 100% { transform: scale(1.35); opacity: 0; } }
+        .sidebar.active ~ .sup-fab { display: none; }
+        @media (min-width: 900px) { .sup-fab { left: max(16px, calc(50% - 434px)); } }
+        .sup-lux-link { background: linear-gradient(135deg, #1d1a2e, #100f1a) !important; border: 1px solid rgba(217,163,62,0.55) !important; border-radius: 14px !important; color: #f6d27a !important; font-weight: 700; }
+
         .bottom-nav-bar {
             position: fixed; bottom: 0; left: 0; right: 0;
             width: 100%; height: var(--bottom-nav-height);
@@ -5531,6 +5622,88 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
         <div class="splash-spinner"></div>
     </div>
 
+    <button type="button" class="sup-fab" onclick="openSiteChat()" aria-label="الدعم">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M19 19c0 1.7-2 2.5-5 2.5"/><circle cx="12.5" cy="21.5" r="1.3" fill="currentColor"/></svg>
+    </button>
+
+    <div id="siteChat">
+        <div class="sc-head"><span>الدعم الفني</span><button type="button" onclick="closeSiteChat()">×</button></div>
+        <div class="sc-msgs" id="scMsgs"></div>
+        <div class="sc-row"><input id="scInput" maxlength="1000" placeholder="اكتب رسالتك..." onkeydown="if (event.key === 'Enter') sendSiteChat()"><button type="button" onclick="sendSiteChat()">إرسال</button></div>
+    </div>
+    <style>
+        #siteChat { display: none; position: fixed; left: 12px; bottom: calc(var(--bottom-nav-height) + 12px); width: min(360px, calc(100vw - 24px)); height: min(480px, 65vh); z-index: 6000; flex-direction: column; overflow: hidden; border-radius: 20px; background: #0e0d17; border: 1px solid #d9a33e; box-shadow: 0 16px 50px rgba(0,0,0,.6); color: #fff; direction: rtl; }
+        #siteChat.open { display: flex; }
+        #siteChat .sc-head { display: flex; justify-content: space-between; align-items: center; padding: 12px 16px; background: linear-gradient(135deg, #2b2740, #14121f); color: #f6d27a; font-weight: 800; border-bottom: 1px solid rgba(217,163,62,.4); }
+        #siteChat .sc-head button { background: none; border: 0; color: #f6d27a; font-size: 1.5rem; cursor: pointer; }
+        #siteChat .sc-msgs { flex: 1; overflow-y: auto; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+        #siteChat .sc-m { max-width: 82%; padding: 9px 13px; border-radius: 14px; white-space: pre-wrap; overflow-wrap: anywhere; background: #24222f; align-self: flex-end; }
+        #siteChat .sc-m.me { align-self: flex-start; background: linear-gradient(135deg, #ffe08a, #d9a33e); color: #1a1200; }
+        #siteChat .sc-row { display: flex; gap: 8px; padding: 10px; }
+        #siteChat input { flex: 1; min-width: 0; padding: 11px; border-radius: 12px; border: 1px solid #3a3650; background: #171522; color: #fff; font-size: 16px; }
+        #siteChat .sc-row button { border: 0; border-radius: 12px; padding: 0 16px; background: #d9a33e; color: #1a1200; font-weight: 800; }
+        .sup-fab.has-new { background: #c62828; color: #fff; }
+    </style>
+    <script>
+        let scTimer = null;
+        function scToken() {
+            let t = localStorage.getItem('supportChatToken');
+            if (!t) {
+                t = Array.from(crypto.getRandomValues(new Uint8Array(32)), function (b) { return b.toString(16).padStart(2, '0'); }).join('');
+                localStorage.setItem('supportChatToken', t);
+            }
+            return t;
+        }
+        function scPost(url, extra) {
+            return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(Object.assign({ token: scToken() }, extra)) }).then(function (r) { return r.json(); });
+        }
+        async function scLoad() {
+            const open = document.getElementById('siteChat').classList.contains('open');
+            if (!open && !localStorage.getItem('supportChatToken')) return;
+            try {
+                const d = await scPost('/api/chat_fetch', { seen: open });
+                if (d.status !== 'success') return;
+                document.querySelector('.sup-fab').classList.toggle('has-new', !open && d.unread > 0);
+                if (!open) return;
+                const box = document.getElementById('scMsgs');
+                const sig = JSON.stringify(d.messages);
+                if (box.dataset.sig === sig) return;
+                box.dataset.sig = sig;
+                box.textContent = '';
+                [{ from: 'admin', text: 'أهلاً فيك، كيف بقدر ساعدك؟' }].concat(d.messages).forEach(function (m) {
+                    const el = document.createElement('div');
+                    el.className = 'sc-m' + (m.from === 'user' ? ' me' : '');
+                    el.textContent = m.text;
+                    box.appendChild(el);
+                });
+                box.scrollTop = box.scrollHeight;
+            } catch (e) {}
+        }
+        function openSiteChat() {
+            document.getElementById('siteChat').classList.add('open');
+            scToken();
+            scLoad();
+            clearInterval(scTimer);
+            scTimer = setInterval(scLoad, 4000);
+        }
+        function closeSiteChat() {
+            document.getElementById('siteChat').classList.remove('open');
+            clearInterval(scTimer);
+        }
+        async function sendSiteChat() {
+            const input = document.getElementById('scInput');
+            const text = input.value.trim();
+            if (!text) return;
+            input.value = '';
+            try {
+                const d = await scPost('/api/chat_send', { text: text, email: localStorage.getItem('loggedInUserEmail') || '' });
+                if (d.status !== 'success') { input.value = text; alert(d.message || 'ما انبعتت الرسالة'); return; }
+                scLoad();
+            } catch (e) { input.value = text; alert('ما انبعتت الرسالة، تأكد من النت'); }
+        }
+        setInterval(function () { if (!document.getElementById('siteChat').classList.contains('open')) scLoad(); }, 30000);
+    </script>
+
     <div class="bottom-nav-bar">
         <button class="bottom-nav-btn bottom-btn-gradient-search" onclick="focusSearchInput()" title="بحث">
             <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
@@ -6440,7 +6613,7 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
                 }
                 
                 let linksHTML = supportLinks.map(link => 
-                    `<a href="${link.url}" target="_blank" style="display:block; padding:12px; background-color:var(--card-bg); border:1px solid var(--border-color); border-radius:8px; margin:8px 0; color:var(--text-color); text-decoration:none; font-weight:700; text-align:center;">
+                    `<a class="sup-lux-link" href="${link.url}" target="_blank" rel="noopener" style="display:block; padding:12px; background-color:var(--card-bg); border:1px solid var(--border-color); border-radius:8px; margin:8px 0; color:var(--text-color); text-decoration:none; font-weight:700; text-align:center;">
                         ${link.icon} ${link.name}
                     </a>`
                 ).join('');
@@ -8264,6 +8437,33 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             fpDrawAnimation();
             fetch('/api/fingerprint_enabled', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email }) }).catch(function () {});
         }
+
+        // قفل الدخول: إذا الزبون مفعّل البصمة، ما بيشوف الموقع قبل ما يأكدها
+        function fpLockOnEntry() {
+            if (!localStorage.getItem('loggedInUserEmail') || !localStorage.getItem(fpKey())) return;
+            const box = document.createElement('div');
+            box.style.cssText = 'position:fixed;inset:0;z-index:2147483647;background:#0b0b0f;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:20px;color:#fff;';
+            box.innerHTML = '<div style="font-size:1.2rem;">الموقع مقفول، حط بصمتك</div>' +
+                '<button type="button" style="padding:14px 34px;border:0;border-radius:14px;background:#16a34a;color:#fff;font-size:1rem;">فتح بالبصمة</button>' +
+                '<a href="#" style="color:#aaa;">تسجيل الخروج</a>';
+            document.body.appendChild(box);
+            let busy = false;
+            async function unlock() {
+                if (busy) return;
+                busy = true;
+                if (await fpVerify()) box.remove();
+                busy = false;
+            }
+            box.querySelector('button').onclick = unlock;
+            box.querySelector('a').onclick = function (e) {
+                e.preventDefault();
+                localStorage.removeItem(fpKey());
+                localStorage.removeItem('loggedInUserEmail');
+                location.reload();
+            };
+            unlock();
+        }
+        fpLockOnEntry();
 
         async function submitPurchase() {
             const req = document.getElementById('pModalRequirement').value.trim();
@@ -20755,6 +20955,65 @@ window.updateDockBadges = function (deposits, orders) {
     };
 })();
 </script>
+<div id="acBox" style="display:none;position:fixed;inset:0;z-index:100000;background:#0e0d17;color:#fff;direction:rtl;flex-direction:column;">
+    <div style="display:flex;justify-content:space-between;padding:14px;border-bottom:1px solid #d9a33e;"><b id="acTitle">دردشات الزبائن</b><button id="acClose" type="button">رجوع</button></div>
+    <div id="acBody" style="flex:1;overflow-y:auto;padding:12px;"></div>
+    <div id="acRow" style="display:none;gap:8px;padding:10px;"><input id="acInput" maxlength="1000" placeholder="اكتب الرد..." style="flex:1;min-width:0;padding:12px;font-size:16px;"><button id="acSend" type="button">إرسال</button></div>
+</div>
+<button id="acFab" type="button" style="display:none;position:fixed;left:14px;bottom:20px;z-index:99999;padding:13px 18px;border-radius:30px;border:1px solid #d9a33e;background:#14121f;color:#f6d27a;font-weight:800;">💬 الدردشات</button>
+<script>
+(function () {
+    var current = null, sig = '';
+    function $(id) { return document.getElementById(id); }
+    function post(url, body) {
+        return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) }).then(function (r) { return r.json(); });
+    }
+    function add(text, css, click) {
+        var el = document.createElement('div');
+        el.textContent = text;
+        el.style.cssText = 'padding:11px 13px;margin-bottom:8px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere;' + css;
+        if (click) el.onclick = click;
+        $('acBody').appendChild(el);
+    }
+    async function refresh() {
+        if (!window.__adminToken) { $('acFab').style.display = 'none'; $('acBox').style.display = 'none'; return; }
+        var open = $('acBox').style.display === 'flex', asked = current;
+        var d = await post(open && asked ? '/api/chat_admin_get' : '/api/chat_admin_list', { id: asked });
+        if (d.status !== 'success' || asked !== current) return;
+        if (!(open && asked)) {
+            var n = d.chats.filter(function (c) { return c.unread > 0; }).length;
+            $('acFab').style.display = 'block';
+            $('acFab').textContent = '💬 الدردشات' + (n ? ' (' + n + ')' : '');
+        }
+        if (!open) return;
+        var next = JSON.stringify(d);
+        if (next === sig) return;
+        sig = next;
+        $('acBody').textContent = '';
+        $('acRow').style.display = current ? 'flex' : 'none';
+        if (current) {
+            d.messages.forEach(function (m) { add(m.text, m.from === 'admin' ? 'background:#d9a33e;color:#1a1200;' : 'background:#24222f;'); });
+            $('acBody').scrollTop = $('acBody').scrollHeight;
+        } else {
+            if (!d.chats.length) add('ما في محادثات لسا', '');
+            d.chats.forEach(function (c) {
+                add((c.email || 'زائر') + (c.unread ? '  🔴 ' + c.unread : '') + ' — ' + c.last, 'background:#24222f;cursor:pointer;', function () { current = c.id; sig = ''; $('acTitle').textContent = c.email || 'زائر'; refresh(); });
+            });
+        }
+    }
+    $('acFab').onclick = function () { current = null; sig = ''; $('acTitle').textContent = 'دردشات الزبائن'; $('acBox').style.display = 'flex'; refresh(); };
+    $('acClose').onclick = function () {
+        if (current) { $('acFab').onclick(); } else { $('acBox').style.display = 'none'; }
+    };
+    $('acSend').onclick = async function () {
+        var text = $('acInput').value.trim();
+        if (!text || !current) return;
+        var d = await post('/api/chat_admin_reply', { id: current, text: text });
+        if (d.status === 'success') { $('acInput').value = ''; refresh(); } else { alert(d.message || 'ما انبعت الرد'); }
+    };
+    setInterval(function () { refresh().catch(function () {}); }, 5000);
+})();
+</script>
 </body>
 </html>
 """
@@ -23316,7 +23575,8 @@ NO_POST_LOCK_PATHS = frozenset({
     "/api/verify_product_id", "/api/get_provider_profile",
     "/api/get_provider_products", "/api/fetch_api_categories",
     "/api/api_tree_preview", "/api/api_tree_children", "/api/api_sync_now",
-    "/api/fingerprint_enabled",
+    "/api/fingerprint_enabled", "/api/chat_send", "/api/chat_fetch",
+    "/api/chat_admin_list", "/api/chat_admin_get", "/api/chat_admin_reply",
 })
 
 
@@ -23452,6 +23712,7 @@ _ADMIN_FAILS = {}
 
 # كل مسار إداري ← الصلاحية المطلوبة (tuple = أي وحدة منها تكفي، "owner" = للمدير فقط)
 ADMIN_PATH_PERMS = {
+    "/api/chat_admin_list": "clients", "/api/chat_admin_get": "clients", "/api/chat_admin_reply": "clients",
     # GET
     "/api/admin_stats": "stats",
     "/api/admin_daily_stats": "stats",
@@ -27052,6 +27313,10 @@ self.addEventListener('fetch', event => {
                 threading.Thread(target=send_telegram_fingerprint_notification,
                                  args=(email, self._client_ip()), daemon=True).start()
             self._reply_json({"status": "success"})
+
+        elif self.path in ("/api/chat_send", "/api/chat_fetch", "/api/chat_admin_list",
+                           "/api/chat_admin_get", "/api/chat_admin_reply"):
+            self._reply_json(chat_api(self.path, data, self._client_ip()))
 
         elif self.path == "/api/purchase":
             user_ip = self._client_ip()
