@@ -1219,6 +1219,157 @@ def _chat_notify_user(email, text):
             logging.error("chat tg: %s" % type(e).__name__)
     threading.Thread(target=_tg, daemon=True).start()
 
+_CHAT_IMG_RATE = {}
+
+def _chat_save_image(value):
+    """يحفظ صورة الدردشة كملف ويرجع رابطها، أو None إذا مو صورة JPEG صالحة (حد 2MB)."""
+    prefix = "data:image/jpeg;base64,"
+    if not isinstance(value, str) or not value.startswith(prefix) or len(value) > 2800000:
+        return None
+    try:
+        raw = base64.b64decode(value[len(prefix):], validate=True)
+        if not raw.startswith(b"\xff\xd8\xff") or len(raw) > 2 * 1024 * 1024:
+            return None
+        name = "img_%s.jpg" % hashlib.md5(raw).hexdigest()
+        os.makedirs(MEDIA_DIR, exist_ok=True)
+        with open(os.path.join(MEDIA_DIR, name), "wb") as f:
+            f.write(raw)
+        return "/media/" + name
+    except Exception as e:
+        logging.error("chat image: %s" % e)
+        return None
+
+def broadcast_notification(text):
+    """إشعار لكل المستخدمين: داخل الموقع + إشعار جهاز + تلغرام."""
+    text = str(text or "").strip()[:500]
+    if not text:
+        return {"status": "error", "message": "اكتب نص الإشعار"}
+    now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    targets = []
+    for email in list(USERS_DATA.keys()):
+        nid = str(uuid.uuid4())
+        rows = NOTIFICATIONS_DATA.get(email, [])
+        NOTIFICATIONS_DATA[email] = ([{"id": nid, "order_uuid": "", "message": html_lib.escape(text, quote=False),
+                                       "status": "info", "is_read": False, "timestamp": now}] + rows)[:50]
+        targets.append((email, nid))
+    save_json_file(NOTIFICATIONS_FILE, NOTIFICATIONS_DATA)
+
+    def _run():
+        for email, nid in targets:
+            try:
+                if PUSH_AVAILABLE and PUSH_SUBS_DATA.get(email):
+                    _push_worker(email, "SYRIA CARD ONE", text, nid)
+                chat_id = (USERS_DATA.get(email) or {}).get("telegram_chat_id")
+                if chat_id and TELEGRAM_LINK_BOT_TOKEN:
+                    telegram_link_send(chat_id, "📢 " + html_lib.escape(text))
+                    time.sleep(0.05)
+            except Exception as e:
+                logging.error("broadcast: %s" % e)
+    threading.Thread(target=_run, daemon=True).start()
+    return {"status": "success", "count": len(targets)}
+
+# ===== المساعد الذكي لدردشة الدعم =====
+AI_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")   # حط المفتاح بمتغيرات البيئة، مو بالكود
+AI_MODEL = os.environ.get("AI_MODEL", "claude-haiku-5-5")  # الموديل السريع
+AI_PAUSE_AFTER_ADMIN = 10 * 60   # إذا الأدمن رد، المساعد بيسكت هالمدة بهي المحادثة (ثواني)
+AI_DAILY_LIMIT = 1000            # سقف ردود باليوم حتى ما تنصدم بالفاتورة
+AI_SYSTEM = (
+    "أنت المساعد الذكي لمتجر SYRIA CARD ONE. جاوب على أي سؤال بيسأله المستخدم، "
+    "بنفس لغته ولهجته، بشكل مختصر وواضح وبدون تنسيق Markdown. "
+    "ما عندك وصول للحسابات أو الطلبات أو الأرصدة: لا تأكد أبداً إنو دفعة وصلت أو طلب تنفذ "
+    "أو رصيد انضاف أو انرد، ولا تخترع أسعار أو عروض. بهي الحالات قول للزبون إنو الأدمن رح يراجعها ويرد عليه هون."
+)
+_AI_BUSY = set()
+_AI_USAGE = {"day": "", "count": 0}
+
+def _ai_can_reply(c):
+    """لازم تنستدعى والقفل CHAT_LOCK ممسوك."""
+    return bool(c and c["msgs"] and c["msgs"][-1]["from"] == "user"
+                and time.time() - c.get("admin_ts", 0) >= AI_PAUSE_AFTER_ADMIN)
+
+def _ai_history(msgs):
+    out = []
+    recent = msgs[-12:]
+    for i, m in enumerate(recent):
+        role = "user" if m["from"] == "user" else "assistant"
+        blocks = [{"type": "text", "text": m.get("text") or "📷 صورة"}]
+        if role == "user" and m.get("img") and i == len(recent) - 1:
+            try:
+                with open(os.path.join(MEDIA_DIR, os.path.basename(m["img"])), "rb") as f:
+                    blocks.insert(0, {"type": "image", "source": {"type": "base64", "media_type": "image/jpeg",
+                                      "data": base64.b64encode(f.read()).decode("ascii")}})
+            except OSError as e:
+                logging.error("ai image: %s" % e)
+        if out and out[-1]["role"] == role:
+            out[-1]["content"] += blocks
+        elif out or role == "user":
+            out.append({"role": role, "content": blocks})
+    return out
+
+def _ai_ask(msgs):
+    today = datetime.now().strftime("%Y-%m-%d")
+    if _AI_USAGE["day"] != today:
+        _AI_USAGE.update(day=today, count=0)
+    if _AI_USAGE["count"] >= AI_DAILY_LIMIT:
+        return ""
+    _AI_USAGE["count"] += 1
+    payload = json.dumps({"model": AI_MODEL, "max_tokens": 700, "system": AI_SYSTEM,
+                          "messages": _ai_history(msgs)}).encode("utf-8")
+    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=payload, method="POST",
+                                 headers={"Content-Type": "application/json", "x-api-key": AI_API_KEY,
+                                          "anthropic-version": "2023-06-01"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        data = json.loads(r.read().decode("utf-8"))
+    return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
+
+def _ai_notify_admin(email, question, answer):
+    tok, chat = tg_notify_target("orders")
+    if not tok or not chat:
+        return
+    text = ("🤖 المساعد الذكي رد على زبون\nمن: %s\n\n❓ سؤال المستخدم:\n%s\n\n💬 رد المساعد:\n%s\n\n"
+            "إذا بدك تتدخل رد من لوحة الأدمن." % (email or "زائر", question[:1200], answer[:2400]))
+    ok, res = _tg_api(tok, "sendMessage", {"chat_id": chat, "text": text})
+    if not ok:
+        logging.error("ai notify failed")
+
+def _ai_reply_worker(cid):
+    try:
+        while True:
+            with CHAT_LOCK:
+                c = CHAT_DATA.get(cid)
+                if not _ai_can_reply(c):
+                    _AI_BUSY.discard(cid)
+                    return
+                msgs, email = list(c["msgs"]), c.get("email", "")
+            try:
+                answer = _ai_ask(msgs)
+            except Exception as e:
+                logging.error("ai reply: %s %s" % (type(e).__name__, getattr(e, "code", "")))
+                answer = ""
+            if not answer:
+                with CHAT_LOCK:
+                    _AI_BUSY.discard(cid)
+                _chat_notify_admin(email)   # فشل المساعد: نبه الأدمن يرد بنفسه
+                return
+            with CHAT_LOCK:
+                c = CHAT_DATA.get(cid)
+                if not _ai_can_reply(c):   # الأدمن رد بهالوقت
+                    _AI_BUSY.discard(cid)
+                    return
+                # إذا وصلت رسالة جديدة أثناء التفكير، منعيد الجواب عليها
+                if c["msgs"][-1] != msgs[-1]:
+                    continue
+                c["msgs"] = (c["msgs"] + [{"from": "admin", "bot": True, "text": "🤖 " + answer,
+                                           "t": datetime.now().strftime("%Y-%m-%d %H:%M")}])[-200:]
+                c["unread_user"] = c.get("unread_user", 0) + 1
+                c["ts"] = time.time()
+                save_json_file(CHAT_FILE, CHAT_DATA)
+            _ai_notify_admin(email, msgs[-1].get("text", ""), answer)
+    except Exception as e:
+        logging.error("ai worker: %s" % e)
+        with CHAT_LOCK:
+            _AI_BUSY.discard(cid)
+
 def chat_api(path, data, ip):
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     text = str(data.get("text") or "").strip()[:1000]
@@ -1236,12 +1387,24 @@ def chat_api(path, data, ip):
                     save_json_file(CHAT_FILE, CHAT_DATA)
                 return {"status": "success", "messages": list(c["msgs"]) if c else [],
                         "unread": c.get("unread_user", 0) if c else 0}
-            if not text:
+            image = data.get("image")
+            if not text and not image:
                 return {"status": "error", "message": "اكتب رسالتك"}
             recent = [t for t in _CHAT_RATE.get(ip, []) if time.time() - t < 60]
             if len(recent) >= 15:
                 return {"status": "error", "message": "استنى شوي وجرب من جديد"}
             _CHAT_RATE[ip] = recent + [time.time()]
+            msg = {"from": "user", "text": text, "t": now}
+            if image:
+                imgs = [t for t in _CHAT_IMG_RATE.get(ip, []) if time.time() - t < 60]
+                if len(imgs) >= 5:
+                    return {"status": "error", "message": "استنى شوي قبل ما تبعت صورة تانية"}
+                url = _chat_save_image(image)
+                if not url:
+                    return {"status": "error", "message": "الصورة غير صالحة أو كبيرة"}
+                _CHAT_IMG_RATE[ip] = imgs + [time.time()]
+                msg["img"] = url
+                msg["text"] = text or "📷 صورة"
             if c is None:
                 if len(CHAT_DATA) >= 2000:
                     CHAT_DATA.pop(min(CHAT_DATA, key=lambda k: CHAT_DATA[k].get("ts", 0)))
@@ -1250,11 +1413,17 @@ def chat_api(path, data, ip):
             if email in USERS_DATA:
                 c["email"] = email
             first_unread = not c["unread_admin"]
-            c["msgs"] = (c["msgs"] + [{"from": "user", "text": text, "t": now}])[-200:]
+            c["msgs"] = (c["msgs"] + [msg])[-200:]
             c["unread_admin"] += 1
             c["ts"] = time.time()
             save_json_file(CHAT_FILE, CHAT_DATA)
-        if first_unread:
+            use_ai = bool(AI_API_KEY) and _ai_can_reply(c)
+            start_ai = use_ai and cid not in _AI_BUSY
+            if start_ai:
+                _AI_BUSY.add(cid)
+        if start_ai:
+            threading.Thread(target=_ai_reply_worker, args=(cid,), daemon=True).start()
+        elif first_unread and not use_ai:
             threading.Thread(target=_chat_notify_admin, args=(c["email"],), daemon=True).start()
         return {"status": "success"}
     with CHAT_LOCK:
@@ -1266,10 +1435,18 @@ def chat_api(path, data, ip):
         c = CHAT_DATA.get(str(data.get("id") or ""))
         if c is None:
             return {"status": "error", "message": "المحادثة غير موجودة"}
-        if path == "/api/chat_admin_reply" and text:
-            c["msgs"] = (c["msgs"] + [{"from": "admin", "text": text, "t": now}])[-200:]
+        if path == "/api/chat_admin_reply" and (text or data.get("image")):
+            msg = {"from": "admin", "text": text, "t": now}
+            if data.get("image"):
+                url = _chat_save_image(data.get("image"))
+                if not url:
+                    return {"status": "error", "message": "الصورة غير صالحة أو كبيرة"}
+                msg["img"] = url
+                text = msg["text"] = text or "📷 صورة"
+            c["msgs"] = (c["msgs"] + [msg])[-200:]
             c["unread_user"] = c.get("unread_user", 0) + 1
             c["ts"] = time.time()
+            c["admin_ts"] = time.time()
             if c.get("email"):
                 _chat_notify_user(c["email"], text)
         c["unread_admin"] = 0
@@ -5645,7 +5822,7 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
     <div id="siteChat">
         <div class="sc-head"><span>الدعم الفني</span><button type="button" onclick="closeSiteChat()">×</button></div>
         <div class="sc-msgs" id="scMsgs"></div>
-        <div class="sc-row"><input id="scInput" maxlength="1000" placeholder="اكتب رسالتك..." onkeydown="if (event.key === 'Enter') sendSiteChat()"><button type="button" onclick="sendSiteChat()">إرسال</button></div>
+        <div class="sc-row"><input id="scFile" type="file" accept="image/*" style="display:none" onchange="sendSiteImage(this)"><button type="button" onclick="document.getElementById('scFile').click()" aria-label="صورة">📷</button><input id="scInput" maxlength="1000" placeholder="اكتب رسالتك..." onkeydown="if (event.key === 'Enter') sendSiteChat()"><button type="button" onclick="sendSiteChat()">إرسال</button></div>
     </div>
     <style>
         #siteChat { display: none; position: fixed; left: 12px; bottom: calc(var(--bottom-nav-height) + 12px); width: min(360px, calc(100vw - 24px)); height: min(480px, 65vh); z-index: 6000; flex-direction: column; overflow: hidden; border-radius: 20px; background: #0e0d17; border: 1px solid #d9a33e; box-shadow: 0 16px 50px rgba(0,0,0,.6); color: #fff; direction: rtl; }
@@ -5690,6 +5867,14 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
                     const el = document.createElement('div');
                     el.className = 'sc-m' + (m.from === 'user' ? ' me' : '');
                     el.textContent = m.text;
+                    if (m.img) {
+                        const im = document.createElement('img');
+                        im.src = m.img;
+                        im.style.cssText = 'display:block;max-width:100%;border-radius:8px;margin-top:6px;cursor:pointer';
+                        im.onclick = function () { window.open(m.img, '_blank'); };
+                        im.onload = function () { box.scrollTop = box.scrollHeight; };
+                        el.appendChild(im);
+                    }
                     box.appendChild(el);
                 });
                 box.scrollTop = box.scrollHeight;
@@ -5706,6 +5891,33 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             document.getElementById('siteChat').classList.remove('open');
             clearInterval(scTimer);
         }
+        function chatImageData(file) {
+            return new Promise(function (resolve, reject) {
+                const url = URL.createObjectURL(file), im = new Image();
+                im.onload = function () {
+                    const k = Math.min(1, 1280 / Math.max(im.width, im.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+                    const g = c.getContext('2d');
+                    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+                    g.drawImage(im, 0, 0, c.width, c.height);
+                    URL.revokeObjectURL(url);
+                    resolve(c.toDataURL('image/jpeg', 0.8));
+                };
+                im.onerror = reject;
+                im.src = url;
+            });
+        }
+        async function sendSiteImage(input) {
+            const file = input.files[0];
+            input.value = '';
+            if (!file) return;
+            try {
+                const d = await scPost('/api/chat_send', { image: await chatImageData(file), email: localStorage.getItem('loggedInUserEmail') || '' });
+                if (d.status !== 'success') { alert(d.message || 'ما انبعتت الصورة'); return; }
+                scLoad();
+            } catch (e) { alert('ما انبعتت الصورة، تأكد من النت'); }
+        }
         async function sendSiteChat() {
             const input = document.getElementById('scInput');
             const text = input.value.trim();
@@ -5715,6 +5927,7 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
                 const d = await scPost('/api/chat_send', { text: text, email: localStorage.getItem('loggedInUserEmail') || '' });
                 if (d.status !== 'success') { input.value = text; alert(d.message || 'ما انبعتت الرسالة'); return; }
                 scLoad();
+                [1200, 2200, 3200].forEach(function (ms) { setTimeout(scLoad, ms); });
             } catch (e) { input.value = text; alert('ما انبعتت الرسالة، تأكد من النت'); }
         }
         setInterval(function () { if (!document.getElementById('siteChat').classList.contains('open')) scLoad(); }, 30000);
@@ -7168,7 +7381,7 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
                 card.innerHTML = `
                     ${!n.is_read ? '<div class="unread-dot"></div>' : ''}
                     <div class="notif-title">${n.message}</div>
-                    <div class="notif-msg">رقم الطلب: ${n.order_uuid ? n.order_uuid.substring(0, 16) : '-'}</div>
+                    ${n.order_uuid ? '<div class="notif-msg">رقم الطلب: ' + n.order_uuid.substring(0, 16) + '</div>' : ''}
                     <div class="notif-time">${n.timestamp}</div>
                 `;
 
@@ -20974,7 +21187,7 @@ window.updateDockBadges = function (deposits, orders) {
 <div id="acBox" style="display:none;position:fixed;inset:0;z-index:100000;background:#0e0d17;color:#fff;direction:rtl;flex-direction:column;">
     <div style="display:flex;justify-content:space-between;padding:14px;border-bottom:1px solid #d9a33e;"><b id="acTitle">دردشات الزبائن</b><button id="acClose" type="button">رجوع</button></div>
     <div id="acBody" style="flex:1;overflow-y:auto;padding:12px;"></div>
-    <div id="acRow" style="display:none;gap:8px;padding:10px;"><input id="acInput" maxlength="1000" placeholder="اكتب الرد..." style="flex:1;min-width:0;padding:12px;font-size:16px;"><button id="acSend" type="button">إرسال</button></div>
+    <div id="acRow" style="display:none;gap:8px;padding:10px;"><input id="acFile" type="file" accept="image/*" style="display:none"><button type="button" onclick="document.getElementById('acFile').click()">📷</button><input id="acInput" maxlength="1000" placeholder="اكتب الرد..." style="flex:1;min-width:0;padding:12px;font-size:16px;"><button id="acSend" type="button">إرسال</button></div>
 </div>
 <button id="acFab" type="button" style="display:none;position:fixed;left:14px;bottom:20px;z-index:99999;padding:13px 18px;border-radius:30px;border:1px solid #d9a33e;background:#14121f;color:#f6d27a;font-weight:800;">💬 الدردشات</button>
 <script>
@@ -21008,15 +21221,58 @@ window.updateDockBadges = function (deposits, orders) {
         $('acBody').textContent = '';
         $('acRow').style.display = current ? 'flex' : 'none';
         if (current) {
-            d.messages.forEach(function (m) { add(m.text, m.from === 'admin' ? 'background:#d9a33e;color:#1a1200;' : 'background:#24222f;'); });
+            d.messages.forEach(function (m) {
+                add(m.text, m.from === 'admin' ? 'background:#d9a33e;color:#1a1200;' : 'background:#24222f;');
+                if (m.img) {
+                    var im = document.createElement('img');
+                    im.src = m.img;
+                    im.style.cssText = 'display:block;max-width:260px;width:100%;border-radius:8px;margin-top:6px;cursor:pointer';
+                    im.onclick = function () { window.open(m.img, '_blank'); };
+                    $('acBody').lastChild.appendChild(im);
+                }
+            });
             $('acBody').scrollTop = $('acBody').scrollHeight;
         } else {
+            add('📢 إرسال إشعار لكل المستخدمين', 'background:#d9a33e;color:#1a1200;cursor:pointer;font-weight:800;text-align:center;', broadcast);
             if (!d.chats.length) add('ما في محادثات لسا', '');
             d.chats.forEach(function (c) {
                 add((c.email || 'زائر') + (c.unread ? '  🔴 ' + c.unread : '') + ' — ' + c.last, 'background:#24222f;cursor:pointer;', function () { current = c.id; sig = ''; $('acTitle').textContent = c.email || 'زائر'; refresh(); });
             });
         }
     }
+    async function broadcast() {
+        var text = (prompt('نص الإشعار لكل المستخدمين:') || '').trim();
+        if (!text || !confirm('متأكد بدك تبعت هالإشعار للكل؟\\n\\n' + text)) return;
+        var d = await post('/api/admin_broadcast', { text: text });
+        alert(d.status === 'success' ? 'انبعت لـ ' + d.count + ' مستخدم ✅' : (d.message || 'ما انبعت الإشعار'));
+    }
+        function chatImageData(file) {
+            return new Promise(function (resolve, reject) {
+                const url = URL.createObjectURL(file), im = new Image();
+                im.onload = function () {
+                    const k = Math.min(1, 1280 / Math.max(im.width, im.height));
+                    const c = document.createElement('canvas');
+                    c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+                    const g = c.getContext('2d');
+                    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+                    g.drawImage(im, 0, 0, c.width, c.height);
+                    URL.revokeObjectURL(url);
+                    resolve(c.toDataURL('image/jpeg', 0.8));
+                };
+                im.onerror = reject;
+                im.src = url;
+            });
+        }
+    $('acFile').onchange = async function () {
+        var file = this.files[0];
+        this.value = '';
+        if (!file || !current) return;
+        var id = current;
+        try {
+            var d = await post('/api/chat_admin_reply', { id: id, image: await chatImageData(file) });
+            if (d.status === 'success') refresh(); else alert(d.message || 'ما انبعتت الصورة');
+        } catch (e) { alert('ما انبعتت الصورة'); }
+    };
     $('acFab').onclick = function () { current = null; sig = ''; $('acTitle').textContent = 'دردشات الزبائن'; $('acBox').style.display = 'flex'; refresh(); };
     $('acClose').onclick = function () {
         if (current) { $('acFab').onclick(); } else { $('acBox').style.display = 'none'; }
@@ -23729,6 +23985,7 @@ _ADMIN_FAILS = {}
 # كل مسار إداري ← الصلاحية المطلوبة (tuple = أي وحدة منها تكفي، "owner" = للمدير فقط)
 ADMIN_PATH_PERMS = {
     "/api/chat_admin_list": "clients", "/api/chat_admin_get": "clients", "/api/chat_admin_reply": "clients",
+    "/api/admin_broadcast": "clients",
     # GET
     "/api/admin_stats": "stats",
     "/api/admin_daily_stats": "stats",
@@ -27333,6 +27590,9 @@ self.addEventListener('fetch', event => {
         elif self.path in ("/api/chat_send", "/api/chat_fetch", "/api/chat_admin_list",
                            "/api/chat_admin_get", "/api/chat_admin_reply"):
             self._reply_json(chat_api(self.path, data, self._client_ip()))
+
+        elif self.path == "/api/admin_broadcast":
+            self._reply_json(broadcast_notification(data.get("text")))
 
         elif self.path == "/api/purchase":
             user_ip = self._client_ip()
