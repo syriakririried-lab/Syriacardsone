@@ -3287,7 +3287,8 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
         .splash-loader { position: relative; width: 90px; height: 90px; flex-shrink: 0; }
         .splash-logo { position: absolute; inset: 0; width: 90px; height: 90px; object-fit: cover; border-radius: 0; }
         .splash-dots { position: absolute; left: 10px; top: -86px; width: 70px; height: 70px; animation: spin 1.2s linear infinite; }
-        .splash-dots span { position: absolute; top: 27px; width: 16px; height: 16px; background: #0f7a35; transform: rotate(45deg); }
+        .splash-dots span { position: absolute; top: 27px; width: 16px; height: 16px; background: #0f7a35; transform: rotate(45deg); animation: splashDotPulse 1.2s ease-in-out infinite; }
+        @keyframes splashDotPulse { 0%, 100% { transform: rotate(45deg) scale(1); } 50% { transform: rotate(45deg) scale(0.35); } }
         .splash-dots span:first-child { left: 0; }
         .splash-dots span:last-child { right: 0; }
         @media (prefers-reduced-motion: reduce) { .splash-dots { animation-duration: 2.4s; } }
@@ -6549,9 +6550,12 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             } catch (e) { console.error(e); }
             await pSusp;
             renderCategories();
+            __siteReadyResolve();
         }
 
         let __splashDone = false, __annData = null, __annShown = false;
+        let __siteReadyResolve;
+        const __siteReady = new Promise(function (r) { __siteReadyResolve = r; });
 
         function hideSplashScreen() {
             if (__splashDone) return;
@@ -6588,8 +6592,8 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
 
         async function loadSplashScreen() {
             window.__splashStarted = true;
-            // حماية: مهما صار، شاشة الترحيب تختفي خلال 8 ثواني (حتى لو الشبكة بطيئة أو الجهاز قديم)
-            setTimeout(hideSplashScreen, 8000);
+            // حماية: مهما صار، شاشة الترحيب تختفي خلال 20 ثانية (حتى لو الشبكة بطيئة أو الجهاز قديم)
+            setTimeout(hideSplashScreen, 20000);
             let data = {};
             try {
                 const res = await fetch('/api/splash');
@@ -6624,7 +6628,8 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
                 setTimeout(function () { if (sv.readyState < 3) hideSplashScreen(); }, 4000);
                 setTimeout(hideSplashScreen, 20000);
             } else {
-                setTimeout(hideSplashScreen, 2200);
+                // تضل الشاشة لحد ما تنعرض الأقسام (وأقل شي 0.8 ثانية)
+                Promise.all([__siteReady, new Promise(function (r) { setTimeout(r, 800); })]).then(hideSplashScreen);
             }
         }
 
