@@ -1269,15 +1269,15 @@ def broadcast_notification(text):
     return {"status": "success", "count": len(targets)}
 
 # ===== المساعد الذكي لدردشة الدعم =====
-AI_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")   # حط المفتاح بمتغيرات البيئة، مو بالكود
-AI_MODEL = os.environ.get("AI_MODEL", "claude-haiku-5-5")  # الموديل السريع
+AI_API_KEY = os.environ.get("GEMINI_API_KEY", "")   # حط المفتاح بمتغيرات البيئة، مو بالكود
+AI_MODEL = os.environ.get("AI_MODEL", "gemini-3.1-flash-lite")  # سريع وإله باقة مجانية
 AI_PAUSE_AFTER_ADMIN = 10 * 60   # إذا الأدمن رد، المساعد بيسكت هالمدة بهي المحادثة (ثواني)
 AI_DAILY_LIMIT = 1000            # سقف ردود باليوم حتى ما تنصدم بالفاتورة
 AI_SYSTEM = (
     "أنت المساعد الذكي لمتجر SYRIA CARD ONE. جاوب على أي سؤال بيسأله المستخدم، "
     "بنفس لغته ولهجته، بشكل مختصر وواضح وبدون تنسيق Markdown. "
     "ما عندك وصول للحسابات أو الطلبات أو الأرصدة: لا تأكد أبداً إنو دفعة وصلت أو طلب تنفذ "
-    "أو رصيد انضاف أو انرد، ولا تخترع أسعار أو عروض. بهي الحالات قول للزبون إنو الأدمن رح يراجعها ويرد عليه هون."
+    "أو رصيد انضاف أو انرد، ولا تخترع أسعار أو عروض: خدها بس من معلومات الموقع المرفقة، وإذا المعلومة مو موجودة قول هيك. بهي الحالات قول للزبون إنو الأدمن رح يراجعها ويرد عليه هون."
 )
 _AI_BUSY = set()
 _AI_USAGE = {"day": "", "count": 0}
@@ -1286,6 +1286,57 @@ def _ai_can_reply(c):
     """لازم تنستدعى والقفل CHAT_LOCK ممسوك."""
     return bool(c and c["msgs"] and c["msgs"][-1]["from"] == "user"
                 and time.time() - c.get("admin_ts", 0) >= AI_PAUSE_AFTER_ADMIN)
+
+_AI_ALIASES = {"ببجي": "pubg", "بوبجي": "pubg", "شدات": "uc", "شده": "uc", "فري": "free", "فاير": "fire",
+               "جواهر": "diamond", "تيك": "tik", "توك": "tok", "سيريتل": "syriatel", "ام تي ان": "mtn"}
+
+def _ai_norm(text):
+    text = str(text or "").lower()
+    for a, b in (("أ", "ا"), ("إ", "ا"), ("آ", "ا"), ("ة", "ه"), ("ى", "ي")):
+        text = text.replace(a, b)
+    return text
+
+def _ai_site_context(msgs):
+    """معلومات الموقع العامة فقط (بدون أي بيانات زبائن أو توكنات)."""
+    query = _ai_norm(" ".join(m.get("text", "") for m in [x for x in msgs if x["from"] == "user"][-3:]))
+    words = {w.strip("؟?.,!،") for w in query.split()}
+    words |= {w[2:] for w in words if w.startswith("ال")}
+    for k, v in _AI_ALIASES.items():
+        if _ai_norm(k) in query:
+            words.add(v)
+    words = {w for w in words if len(w) >= 2}
+
+    cats = {p.get("name"): p.get("category", "") for p in PRODUCTS_DATA}
+    sections = ["%s: %s" % (c, "، ".join(str(p.get("name")) for p in PRODUCTS_DATA
+                if p.get("category") == c and not p.get("suspended"))) for c in list(CATEGORIES_DATA)]
+
+    found = []
+    for sub in list(SUBCATEGORIES_DATA):
+        prod = sub.get("product", "")
+        hay = _ai_norm("%s %s %s" % (cats.get(prod, ""), prod, sub.get("name", "")))
+        score = sum(1 for w in words if w in hay)
+        if not score or sub_is_suspended(sub):
+            continue
+        if sub.get("is_counter"):
+            price = "%s $ للوحدة (أقل كمية %s)" % (counter_unit_price(sub), sub.get("counter_min_qty", 1))
+        else:
+            price = "%s $" % sub.get("price", "?")
+        found.append((score, "%s | %s | %s" % (prod, sub.get("name"), price)))
+    found.sort(key=lambda x: -x[0])
+
+    pay = []
+    for m in list(DEPOSIT_METHODS_DATA) + auto_deposit_public_methods():
+        pay.append("%s | %s | العنوان/الكود: %s | سعر الصرف: %s" % (
+            m.get("name"), str(m.get("description", ""))[:300], m.get("payment_codes", ""), m.get("exchange_rate", 1)))
+    curr = ["%s (%s) سعر الصرف %s" % (c.get("name"), c.get("symbol"), c.get("exchange_rate")) for c in CURRENCIES_DATA]
+
+    return ("\n\n=== معلومات الموقع الحالية (اعتمد عليها فقط للأسعار والمنتجات والدفع) ===\n"
+            "طريقة الشراء: اختار القسم، بعدين المنتج، بعدين الفئة، دخّل آيدي اللاعب أو المطلوب، واشتري من رصيدك.\n"
+            "شحن الرصيد: من أيقونة المحفظة بأسفل الموقع.\n"
+            "الأقسام والمنتجات:\n%s\n\nالأسعار المطابقة للسؤال:\n%s\n\nطرق الدفع:\n%s\n\nالعملات:\n%s"
+            % ("\n".join(sections)[:6000],
+               "\n".join(x[1] for x in found[:60]) or "ما في تطابق، اسأل الزبون عن اسم المنتج بالضبط",
+               "\n".join(pay)[:3000] or "غير محددة", "\n".join(curr)[:800]))
 
 def _ai_history(msgs):
     out = []
@@ -1306,21 +1357,56 @@ def _ai_history(msgs):
             out.append({"role": role, "content": blocks})
     return out
 
+def _ai_error_text(e):
+    if not AI_API_KEY:
+        return "متغير GEMINI_API_KEY مو مضاف على السيرفر"
+    detail = ""
+    if hasattr(e, "read"):
+        try:
+            detail = json.loads(e.read().decode("utf-8"))["error"]["message"]
+        except Exception:
+            pass
+    return ("%s %s %s" % (type(e).__name__, getattr(e, "code", ""), detail)).strip()[:500]
+
+def _ai_report_problem(reason):
+    logging.error("ai problem: %s" % reason)
+    tok, chat = tg_notify_target("orders")
+    if tok and chat:
+        _tg_api(tok, "sendMessage", {"chat_id": chat, "text": "⚠️ المساعد الذكي ما رد\nالسبب: %s" % reason})
+
 def _ai_ask(msgs):
+    if not AI_API_KEY:
+        raise RuntimeError("no key")
     today = datetime.now().strftime("%Y-%m-%d")
     if _AI_USAGE["day"] != today:
         _AI_USAGE.update(day=today, count=0)
     if _AI_USAGE["count"] >= AI_DAILY_LIMIT:
         return ""
     _AI_USAGE["count"] += 1
-    payload = json.dumps({"model": AI_MODEL, "max_tokens": 700, "system": AI_SYSTEM,
-                          "messages": _ai_history(msgs)}).encode("utf-8")
-    req = urllib.request.Request("https://api.anthropic.com/v1/messages", data=payload, method="POST",
-                                 headers={"Content-Type": "application/json", "x-api-key": AI_API_KEY,
-                                          "anthropic-version": "2023-06-01"})
+    try:
+        site_info = _ai_site_context(msgs)
+    except Exception as e:
+        logging.error("ai context: %s" % e)
+        site_info = ""
+    contents = []
+    for m in _ai_history(msgs):
+        parts = []
+        for block in m["content"]:
+            if block["type"] == "text":
+                parts.append({"text": block["text"]})
+            else:
+                parts.append({"inline_data": {"mime_type": block["source"]["media_type"], "data": block["source"]["data"]}})
+        contents.append({"role": "model" if m["role"] == "assistant" else "user", "parts": parts})
+    payload = json.dumps({"system_instruction": {"parts": [{"text": AI_SYSTEM + site_info}]}, "contents": contents,
+                          "generationConfig": {"maxOutputTokens": 1500}}).encode("utf-8")
+    url = "https://generativelanguage.googleapis.com/v1beta/models/%s:generateContent" % AI_MODEL
+    req = urllib.request.Request(url, data=payload, method="POST",
+                                 headers={"Content-Type": "application/json", "x-goog-api-key": AI_API_KEY})
     with urllib.request.urlopen(req, timeout=30) as r:
         data = json.loads(r.read().decode("utf-8"))
-    return "".join(b.get("text", "") for b in data.get("content", []) if b.get("type") == "text").strip()
+    cands = data.get("candidates") or [{}]
+    parts = (cands[0].get("content") or {}).get("parts") or []
+    return "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
 
 def _ai_notify_admin(email, question, answer):
     tok, chat = tg_notify_target("orders")
@@ -1344,9 +1430,10 @@ def _ai_reply_worker(cid):
             try:
                 answer = _ai_ask(msgs)
             except Exception as e:
-                logging.error("ai reply: %s %s" % (type(e).__name__, getattr(e, "code", "")))
+                _ai_report_problem(_ai_error_text(e))
                 answer = ""
             if not answer:
+                logging.error("ai: no answer")
                 with CHAT_LOCK:
                     _AI_BUSY.discard(cid)
                 _chat_notify_admin(email)   # فشل المساعد: نبه الأدمن يرد بنفسه
@@ -1417,7 +1504,7 @@ def chat_api(path, data, ip):
             c["unread_admin"] += 1
             c["ts"] = time.time()
             save_json_file(CHAT_FILE, CHAT_DATA)
-            use_ai = bool(AI_API_KEY) and _ai_can_reply(c)
+            use_ai = _ai_can_reply(c)
             start_ai = use_ai and cid not in _AI_BUSY
             if start_ai:
                 _AI_BUSY.add(cid)
