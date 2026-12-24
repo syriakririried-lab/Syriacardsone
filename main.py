@@ -1106,6 +1106,7 @@ TG_NOTIFY_META = {
                "desc": "تغييرات أسعار المزودين (ارتفاع / انخفاض)"},
     "wheel": {"title": "إشعارات عجلة الحظ", "icon": "zap",
               "desc": "كل لفة: العميل والنتيجة والرصيد"},
+    "resellers": {"title": "إشعارات الموزعين", "icon": "user", "desc": "أرباح الموزعين بعد اكتمال الطلبات"},
     "failures": {"title": "إشعارات فشل طلبات API", "icon": "alert",
                  "desc": "طلبات المزود اللي فشلت وانرسلت للتشييك"},
 }
@@ -5267,6 +5268,11 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
                 </span>
             </div>
 
+            <div class="menu-nav-item" id="rsMenuItem" style="display:none;" onclick="openStore()">
+                <span>متجري</span>
+                <span class="nav-icon" style="color:#f5c451;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 10v10h16V10M3 10l2-6h14l2 6zM10 20v-5h4v5"/></svg></span>
+            </div>
+
             <div class="menu-nav-item logged-in-item" style="display:none;" onclick="openWheel()">
                 <span>عجلة الحظ</span>
                 <span class="nav-icon" style="color:#f5c451;">
@@ -6395,7 +6401,8 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             return trimDecimals(parsed, digits);
         }
 
-        function counterUnitPrice(s) {
+        function counterUnitPrice(s) { return rsPrice(counterUnitPriceBase(s)); }
+        function counterUnitPriceBase(s) {
             if (s.counter_unit_price !== undefined && s.counter_unit_price !== null && s.counter_unit_price !== '') {
                 return parseFloat(s.counter_unit_price);
             }
@@ -7839,7 +7846,7 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
 
                     let imgHTML = s.image ? `<img src="${s.image}" class="item-img" loading="lazy" decoding="async" />` : `${codeEmoji('gem','item-img')}`;
 
-                    let priceDisplay = `$ ${formatBalance(s.price)}`;
+                    let priceDisplay = `$ ${formatBalance(rsPrice(s.price))}`;
                     if (s.is_counter) {
                         priceDisplay = `$ ${formatBalance(counterUnitPrice(s))} / 1`;
                     }
@@ -7889,7 +7896,7 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
 
                     let imgHTML = s.image ? `<img src="${s.image}" class="item-img" loading="lazy" decoding="async" />` : `${codeEmoji('gem','item-img')}`;
 
-                    let priceDisplay = `$ ${formatBalance(s.price)}`;
+                    let priceDisplay = `$ ${formatBalance(rsPrice(s.price))}`;
                     if (s.is_counter) {
                         priceDisplay = `$ ${formatBalance(counterUnitPrice(s))} / 1`;
                     }
@@ -8590,7 +8597,7 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             
             document.getElementById('pModalTitle').innerText = subcat.name;
             
-            let displayPrice = subcat.price;
+            let displayPrice = rsPrice(subcat.price);
             if (isCounterCategory) {
                 displayPrice = counterUnitPrice(subcat);
                 document.getElementById('pModalPrice').innerText = "$ " + formatBalance(displayPrice) + " / 1";
@@ -8813,7 +8820,7 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             }
 
             let quantity = 1;
-            let finalPrice = activeSubCategory.price;
+            let finalPrice = rsPrice(activeSubCategory.price);
             
             if (isCounterCategory) {
                 const qtyInput = document.getElementById('pModalQuantity');
@@ -9250,8 +9257,10 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
                     <div class="order-card-left-exact">
                         <span class="order-price-exact">$ ${formatBalance(o.price)}</span>
                         <span class="order-qty-exact">${o.quantity || o.qty || 1} /</span>
+                        <button type="button" class="rs-inv">فاتورة</button>
                     </div>
                 `;
+                card.querySelector('.rs-inv').onclick = function (ev) { ev.stopPropagation(); rsInvoice(o); };
                 container.appendChild(card);
             });
         }
@@ -10031,6 +10040,304 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
       }, ms);
     }).catch(function(){ busy = false; offline(); });
   };
+})();
+</script>
+<style>
+.rs-ov{position:fixed;inset:0;z-index:99991;display:none;overflow-y:auto;direction:rtl;text-align:center;background:rgba(3,10,9,.96);color:#f8f1dc;font-family:Cairo,sans-serif;padding:calc(20px + env(safe-area-inset-top,0px)) 16px 40px}
+.rs-ov.on{display:block}
+.rs-ov .b{max-width:420px;margin:auto}
+.rs-ov button,.rs-ov a.btn{display:block;box-sizing:border-box;width:100%;margin-top:10px;padding:13px;border:0;border-radius:14px;background:#e0b13e;color:#241800;font:800 1rem Cairo,sans-serif;text-decoration:none;cursor:pointer}
+.rs-ov img{width:100%;border-radius:12px}
+.rs-inv{display:block;margin-top:4px;border:1px solid #c9a24a;background:transparent;color:#c9a24a;border-radius:8px;padding:2px 8px;font:700 .7rem Cairo,sans-serif;cursor:pointer}
+</style>
+<div class="rs-ov" id="rsStore"><div class="b"><h2>متجري</h2><div id="rsInfo" style="white-space:pre-line;line-height:2"></div><button onclick="rsCopy()" id="rsCopyBtn">نسخ رابط المتجر</button><button onclick="document.getElementById('rsStore').classList.remove('on')">إغلاق</button></div></div>
+<div class="rs-ov" id="rsInvoice"><div class="b"><img id="rsImg" alt="فاتورة الطلب"><a class="btn" id="rsDl" download="invoice.png">تحميل الفاتورة</a><button onclick="document.getElementById('rsInvoice').classList.remove('on')">إغلاق</button></div></div>
+<script>
+(function(){
+  var pct = 0, store = '', mine = null, lastKey = null;
+  function el(id){ return document.getElementById(id); }
+  var ref = new URLSearchParams(location.search).get('r');
+  if (ref) localStorage.setItem('resellerRef', ref);
+  window.rsPrice = function(v){ return Math.round(parseFloat(v) * (1 + pct/100) * 1e10) / 1e10; };
+  var f = window.fetch;
+  window.fetch = function(input, init){
+    if (init && init.body && ['/api/purchase','/api/register','/api/google_login'].indexOf(input) > -1) {
+      var b = JSON.parse(init.body), a = {};
+      try { a = JSON.parse(localStorage.getItem('wheelAuth') || '{}'); } catch(e) {}
+      if (input === '/api/purchase') b.token = a.email === b.email ? a.token : '';
+      else b.ref = localStorage.getItem('resellerRef') || '';
+      init = Object.assign({}, init, {body: JSON.stringify(b)});
+    }
+    return f.call(this, input, init);
+  };
+  function refresh(){
+    var email = localStorage.getItem('loggedInUserEmail') || '', a = {};
+    try { a = JSON.parse(localStorage.getItem('wheelAuth') || '{}'); } catch(e) {}
+    var body = JSON.stringify({email: email, token: a.email === email ? a.token : '', ref: localStorage.getItem('resellerRef') || ''});
+    f('/api/reseller/me', {method:'POST', headers:{'Content-Type':'application/json'}, body: body}).then(function(r){ return r.json(); }).then(function(d){
+      var changed = d.pct !== pct;
+      pct = d.pct; store = d.store; mine = d.mine;
+      var item = el('rsMenuItem'); if (item) item.style.display = mine ? 'flex' : 'none';
+      if (changed && typeof closeSidebarAndGoHome === 'function') closeSidebarAndGoHome();
+    }).catch(function(){});
+  }
+  setInterval(function(){
+    var key = localStorage.getItem('loggedInUserEmail') + '|' + localStorage.getItem('wheelAuth');
+    if (key !== lastKey) { lastKey = key; refresh(); }
+  }, 800);
+  window.openStore = function(){
+    var sb = el('sidebar'); if (sb && sb.classList.contains('active')) toggleSidebar();
+    if (!mine) return;
+    el('rsInfo').textContent = [mine.store, 'نسبة ربحك: ' + mine.pct + '%', 'الزبائن: ' + mine.customers, 'الطلبات: ' + mine.orders,
+      'أرباح وصلت لرصيدك: ' + mine.earned + '$', 'أرباح معلقة: ' + mine.pending + '$', mine.link].join(String.fromCharCode(10));
+    el('rsCopyBtn').textContent = 'نسخ رابط المتجر';
+    el('rsStore').classList.add('on');
+  };
+  window.rsCopy = function(){ navigator.clipboard.writeText(mine.link).then(function(){ el('rsCopyBtn').textContent = 'تم النسخ'; }); };
+  window.rsInvoice = function(o){
+    var c = document.createElement('canvas'); c.width = 800; c.height = 1000;
+    var x = c.getContext('2d'); x.direction = 'rtl';
+    x.fillStyle = '#fffdf7'; x.fillRect(0,0,800,1000);
+    x.fillStyle = '#0b2b25'; x.fillRect(0,0,800,170);
+    x.strokeStyle = '#c9a24a'; x.lineWidth = 6; x.strokeRect(18,18,764,964);
+    x.textAlign = 'center'; x.fillStyle = '#f5d67b'; x.font = '900 40px Cairo, sans-serif'; x.fillText(store || document.title, 400, 90);
+    x.font = '700 24px Cairo, sans-serif'; x.fillText('فاتورة طلب', 400, 135);
+    var rows = [['رقم الطلب', o.order_uuid ? o.order_uuid.substring(0,16) : o.id], ['التاريخ', o.date + ' ' + (o.time || '')], ['المنتج', o.product], ['الفئة', o.subcategory], ['الكمية', o.quantity || 1], ['معرف اللاعب', o.input || '-'], ['الحالة', o.status || 'قيد الانتظار'], ['المبلغ', formatBalance(o.price) + ' $']];
+    rows.forEach(function(r, i){
+      var y = 250 + i*88;
+      x.fillStyle = '#8a6a1f'; x.textAlign = 'right'; x.font = '700 24px Cairo, sans-serif'; x.fillText(r[0], 750, y);
+      x.fillStyle = '#111'; x.textAlign = 'left'; x.font = '800 26px Cairo, sans-serif'; x.direction = /[؀-ۿ]/.test(String(r[1])) ? 'rtl' : 'ltr'; x.textAlign = 'left'; x.fillText(String(r[1]), 50, y, 500); x.direction = 'rtl';
+      x.fillStyle = '#e7dcc0'; x.fillRect(50, y+30, 700, 2);
+    });
+    var url = c.toDataURL('image/png');
+    el('rsImg').src = url; el('rsDl').href = url; el('rsInvoice').classList.add('on');
+  };
+})();
+</script>
+<style>
+#rc{position:fixed;inset:0;z-index:99992;display:none;align-items:center;justify-content:center;padding:16px;direction:rtl;background:rgba(2,8,7,.9);font-family:Cairo,sans-serif}
+#rc.on{display:flex}
+#rc .card{width:100%;max-width:360px;max-height:100%;overflow-y:auto;text-align:center;padding:22px 18px;border-radius:22px;border:1.5px solid #c9a24a;background:linear-gradient(170deg,#123a32,#06120f);color:#f8f1dc}
+#rc svg{width:110px;height:110px}
+#rc .ring,#rc .tick{fill:none;stroke:#e9c66a;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1}
+#rc .ring{stroke-width:5}
+#rc .tick{stroke-width:9}
+#rc.on .ring{animation:rcD .7s ease-out forwards}
+#rc.on .tick{animation:rcD .4s .65s ease-out forwards}
+@keyframes rcD{to{stroke-dashoffset:0}}
+#rc .r{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed rgba(201,162,74,.4);font-size:.85rem}
+#rc .r b{overflow-wrap:anywhere}
+#rc button{width:100%;margin-top:10px;padding:12px;border-radius:13px;border:1px solid #c9a24a;background:transparent;color:#f5d67b;font:800 .95rem Cairo,sans-serif;cursor:pointer}
+#rc button.main{background:#e0b13e;color:#241800}
+@media (prefers-reduced-motion:reduce){#rc .ring,#rc .tick{animation:none !important;stroke-dashoffset:0}}
+</style>
+<div id="rc" role="dialog" aria-modal="true">
+  <div class="card">
+    <svg viewBox="0 0 120 120"><circle class="ring" pathLength="1" cx="60" cy="60" r="52"/><path class="tick" pathLength="1" d="M36 62l17 17 32-36"/></svg>
+    <h2>تم الشراء بنجاح</h2>
+    <div id="rcRows"></div>
+    <button class="main" id="rcInv">فاتورة</button>
+    <button onclick="document.getElementById('rc').classList.remove('on')">إغلاق</button>
+  </div>
+</div>
+<script>
+(function(){
+  var f = window.fetch;
+  function el(id){ return document.getElementById(id); }
+  function show(req, res){
+    var rows = [['المنتج', req.product], ['الفئة', req.subcategory], ['الكمية', req.quantity || 1], ['المدخلات', req.input || '-'],
+      ['السعر', formatBalance(req.price) + ' $'], ['رصيدك', formatBalance(res.new_balance) + ' $'], ['حالة الطلب', res.order_status]];
+    el('rcRows').textContent = '';
+    rows.forEach(function(r){
+      var row = document.createElement('div'), k = document.createElement('span'), v = document.createElement('b');
+      row.className = 'r'; v.dir = 'auto'; k.textContent = r[0]; v.textContent = r[1]; row.appendChild(k); row.appendChild(v); el('rcRows').appendChild(row);
+    });
+    el('rcInv').onclick = function(){
+      f('/api/user_orders?email=' + encodeURIComponent(req.email)).then(function(r){ return r.json(); }).then(function(d){
+        var list = Array.isArray(d) ? d : d.orders || [];
+        var mine = list.filter(function(o){ return o.subcategory === req.subcategory && o.product === req.product; });
+        var last = mine.sort(function(a, b){ return b.id - a.id; })[0];
+        if (last) { el('rc').classList.remove('on'); rsInvoice(last); }
+      }).catch(function(){ el('rcInv').textContent = 'تعذر الاتصال، حاول مرة ثانية'; });
+    };
+    el('rcInv').textContent = 'فاتورة';
+    el('rc').classList.add('on');
+  }
+  window.fetch = function(input, init){
+    var p = f.apply(this, arguments);
+    if (input === '/api/purchase') {
+      var req = JSON.parse(init.body);
+      p.then(function(r){ return r.clone().json(); }).then(function(res){ if (res.status === 'success') show(req, res); }).catch(function(){});
+    }
+    return p;
+  };
+})();
+</script>
+<style>
+#langBtn{padding:0;border:1.5px solid #e9c66a;border-radius:5px;overflow:hidden;cursor:pointer;background:none;flex:none;height:calc(var(--top-header-height) * 0.40);max-height:30px;aspect-ratio:3/2;box-shadow:0 0 8px rgba(233,198,106,.45)}
+#langBtn svg{width:100%;height:100%;display:block}
+@media (max-width:430px){.header .store-name{font-size:.78rem !important;letter-spacing:0 !important;white-space:nowrap}.header-right,.header-left{gap:4px !important}}
+</style>
+<script>
+(function(){
+  var DICT = {};
+  `ابحث عن قسم...|Search categories...|Kategori ara...
+تم الشراء بنجاح|Purchase successful|Satın alma başarılı
+الرئيسية|Home|Ana sayfa
+متجري|My store|Mağazam
+عجلة الحظ|Lucky wheel|Şans çarkı
+اضافة رصيد|Add balance|Bakiye yükle
+ربط بوت تلغرام|Link Telegram bot|Telegram botunu bağla
+دفعاتي|My payments|Ödemelerim
+محفظتي|My wallet|Cüzdanım
+طلباتي|My orders|Siparişlerim
+الإشعارات|Notifications|Bildirimler
+قفل البصمة|Fingerprint lock|Parmak izi kilidi
+من نحن|About us|Hakkımızda
+تسجيل الخروج|Log out|Çıkış yap
+الوضع الفاتح|Light mode|Açık tema
+زائر|Guest|Ziyaretçi
+رقم الحساب|Account ID|Hesap no
+العملة|Currency|Para birimi
+تسجيل الدخول|Log in|Giriş yap
+قم بتسجيل الدخول وتمتع بتجربة شراء سهلة|Log in for easy shopping|Kolay alışveriş için giriş yapın
+تسجيل بواسطة غوغل|Sign in with Google|Google ile giriş
+بواسطة حساب GOOGLE|With a Google account|Google hesabı ile
+البريد الإلكتروني|Email|E-posta
+البريد الإلكتروني...|Email...|E-posta...
+البريد الالكتروني|Email|E-posta
+كلمة السر|Password|Şifre
+نسيت كلمة السر؟|Forgot password?|Şifrenizi mi unuttunuz?
+او|or|veya
+انشاء حساب جديد|Create account|Hesap oluştur
+تسجيل|Register|Kayıt ol
+هل لديك حساب|Have an account?|Hesabınız var mı?
+دخول|Log in|Giriş
+يجب ان تحتوي حرف صغير|Needs a lowercase letter|Küçük harf içermeli
+يجب ان تحتوي حرف كبير|Needs an uppercase letter|Büyük harf içermeli
+يجب ان تحتوي رقم|Needs a number|Rakam içermeli
+يجب ان تحتوي رمز|Needs a symbol|Sembol içermeli
+رجوع|Back|Geri
+رجوع ←|Back ←|Geri ←
+رجوع للمتجر|Back to store|Mağazaya dön
+رجوع لصفحة الرئيسية|Back to home|Ana sayfaya dön
+طرق الإيداع المتاحة|Deposit methods|Yükleme yöntemleri
+طريقة الإيداع|Deposit method|Yükleme yöntemi
+تعليمات الإيداع|Deposit instructions|Yükleme talimatları
+المبلغ المحوّل|Amount sent|Gönderilen tutar
+المبلغ المحول|Amount sent|Gönderilen tutar
+رقم العملية|Transaction number|İşlem numarası
+التحقق من العملية|Verify transaction|İşlemi doğrula
+نسخ|Copy|Kopyala
+إرسال طلب الإيداع|Send deposit request|Yükleme talebi gönder
+صورة إشعار التحويل|Transfer receipt|Dekont görseli
+اضغط لرفع صورة الإشعار|Tap to upload receipt|Dekont yüklemek için dokunun
+سجل ايداعاتي|Deposit history|Yükleme geçmişi
+الكل|All|Tümü
+غير مقروءة|Unread|Okunmamış
+تحديد الكل كمقروء|Mark all as read|Tümünü okundu say
+رصيدك|Your balance|Bakiyeniz
+إجمالي المشتريات|Total purchases|Toplam alışveriş
+المشتريات|Purchases|Alışverişler
+الإيداعات|Deposits|Yüklemeler
+تنزيل كشف الحساب|Download statement|Ekstreyi indir
+عرض المزيد|Show more|Daha fazla
+لا توجد عناصر|Nothing here|Kayıt yok
+تفاصيل الطلب|Order details|Sipariş detayları
+رقم الطلب|Order number|Sipariş no
+المنتج|Product|Ürün
+المنتج:|Product:|Ürün:
+الفئة|Package|Paket
+الفئة:|Package:|Paket:
+الكمية|Quantity|Adet
+الكمية:|Quantity:|Adet:
+السعر|Price|Fiyat
+السعر:|Price:|Fiyat:
+السعر الاجمالي|Total price|Toplam fiyat
+السعر الإجمالي:|Total price:|Toplam fiyat:
+التاريخ|Date|Tarih
+الحالة :|Status:|Durum:
+حالة الطلب|Order status|Sipariş durumu
+المدخلات|Input|Girilen bilgi
+المدخلات:|Input:|Girilen bilgi:
+رد النظام|System reply|Sistem yanıtı
+مقبول|Accepted|Onaylandı
+مكتملة|Completed|Tamamlandı
+مرفوضة|Rejected|Reddedildi
+قيد الانتظار|Pending|Beklemede
+إغلاق|Close|Kapat
+✕ إغلاق|✕ Close|✕ Kapat
+الغاء|Cancel|İptal
+إلغاء|Cancel|İptal
+شراء|Buy|Satın al
+موافق|OK|Tamam
+تأكيد|Confirm|Onayla
+فاتورة|Invoice|Fatura
+تحميل الفاتورة|Download invoice|Faturayı indir
+لف العجلة|Spin|Çevir
+نسخ رابط المتجر|Copy store link|Mağaza linkini kopyala
+جاري التحميل...|Loading...|Yükleniyor...
+ثبّت التطبيق|Install the app|Uygulamayı yükle
+تثبيت|Install|Yükle
+الدعم الفني|Support|Destek
+إرسال|Send|Gönder
+بحث|Search|Ara
+ابحث هنا...|Search here...|Burada ara...
+ابحث عن طريقة إيداع...|Search deposit methods...|Yükleme yöntemi ara...
+اكتب رسالتك...|Write your message...|Mesajınızı yazın...
+أدخل الكمية|Enter quantity|Adet girin
+أدخل رقم هاتفك...|Enter your phone...|Telefonunuzu girin...
+كود التحقق|Verification code|Doğrulama kodu
+اسم المستخدم|Username|Kullanıcı adı
+الاسم الاول|First name|Ad
+الاسم الاخير|Last name|Soyad
+ايدي المستخدم|User ID|Kullanıcı ID
+📱 رقم الهاتف|📱 Phone number|📱 Telefon
+💱 العملة|💱 Currency|💱 Para birimi
+✅ تم ملئ الحقول|✅ Done|✅ Tamam
+أهلا وسهلا فيك بموقعنا|Welcome to our store|Mağazamıza hoş geldiniz
+رصيدك غير كافي ياحجي|Insufficient balance|Bakiyeniz yetersiz
+تم نسخ بنجاح|Copied|Kopyalandı
+الايميل او كلمة سر خطأ|Wrong email or password|E-posta veya şifre hatalı
+يرجى تسجيل الدخول أولاً!|Please log in first!|Lütfen önce giriş yapın!
+لحماية رصيدك: سجّل خروج وادخل من جديد|To protect your balance, log out and log in again|Bakiyenizi korumak için çıkıp tekrar giriş yapın`.split(String.fromCharCode(10)).forEach(function(l){ var p = l.split('|'); DICT[p[0]] = {en:p[1], tr:p[2]}; });
+  var FLAGS = {
+    ar: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#006c35"/><text x="15" y="9.5" font-size="4.2" fill="#fff" text-anchor="middle" direction="rtl">لا إله إلا الله محمد رسول الله</text><path d="M7 14h15M20 12.8v2.4" stroke="#fff" stroke-width="1" fill="none"/></svg>',
+    en: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#fff"/><path d="M0 .8h30M0 3.9h30M0 6.9h30M0 10h30M0 13.1h30M0 16.1h30M0 19.2h30" stroke="#b22234" stroke-width="1.55"/><rect width="13" height="10.8" fill="#3c3b6e"/><path d="M1.5 2h11M3 4h9M1.5 6h11M3 8h9" stroke="#fff" stroke-width="1" stroke-dasharray="1 1.5"/></svg>',
+    tr: '<svg viewBox="0 0 30 20"><rect width="30" height="20" fill="#e30a17"/><circle cx="11" cy="10" r="5" fill="#fff"/><circle cx="12.3" cy="10" r="4" fill="#e30a17"/><path d="M15.5 10l4.6-1.5-2.8 3.9V7.6l2.8 3.9z" fill="#fff"/></svg>'
+  };
+  var lang = localStorage.getItem('siteLang');
+  if (!FLAGS[lang]) lang = 'ar';
+  function tr(node, key, value, set){
+    var saved = node[key];
+    if (!saved || value !== saved.shown) saved = {ar: value, shown: value};
+    var word = saved.ar.trim(), hit = lang === 'ar' ? null : DICT[word];
+    var next = hit ? saved.ar.replace(word, hit[lang]) : saved.ar;
+    node[key] = {ar: saved.ar, shown: next};
+    if (next !== value) set(next);
+  }
+  function walk(root){
+    if (root.nodeType === 3) {
+      var p = root.parentNode;
+      if (p && !p.closest('script,style,svg,textarea')) tr(root, '__t', root.nodeValue, function(v){ root.nodeValue = v; });
+    } else if (root.nodeType === 1) {
+      if (root.placeholder !== undefined && root.placeholder) tr(root, '__p', root.placeholder, function(v){ root.placeholder = v; });
+      root.childNodes.forEach(walk);
+    }
+  }
+  var header = document.querySelector('.header-right');
+  var btn = document.createElement('button');
+  btn.id = 'langBtn'; btn.type = 'button';
+  function show(){ btn.innerHTML = FLAGS[lang]; btn.setAttribute('aria-label', {ar:'العربية', en:'English', tr:'Türkçe'}[lang]); document.documentElement.lang = lang; }
+  btn.onclick = function(){
+    lang = {ar:'en', en:'tr', tr:'ar'}[lang];
+    localStorage.setItem('siteLang', lang); show(); walk(document.body);
+  };
+  if (header) header.insertBefore(btn, header.firstChild);
+  show(); walk(document.body);
+  new MutationObserver(function(list){
+    list.forEach(function(m){ if (m.type === 'characterData') walk(m.target); else m.addedNodes.forEach(walk); });
+  }).observe(document.body, {childList:true, subtree:true, characterData:true});
 })();
 </script>
 </body>
@@ -11140,11 +11447,12 @@ ADMIN_HTML_CONTENT = """
             <div class="sidebar-search"><svg class="ic"><use href="#i-search"/></svg><input type="text" id="sidebarSearchInput" placeholder="ابحث عن خيار... (Ctrl+K)" autocomplete="off"></div>
 
             <button class="admin-menu-btn" onclick="toggleSubMenu('wheelMenu')">
-                <span>عجلة الحظ</span>
+                <span>العجلة والموزعين</span>
                 <span><svg class="ic"><use href="#i-chevron"/></svg></span>
             </button>
             <div class="sub-menu" id="wheelMenu">
                 <button class="sub-menu-btn" onclick="openWheelAdmin()">إعدادات العجلة والسجل</button>
+                <button class="sub-menu-btn" onclick="openResellers()">متاجر الموزعين</button>
             </div>
 
             <button class="admin-menu-btn" onclick="toggleSubMenu('settingsMenu')">
@@ -21660,6 +21968,42 @@ window.updateDockBadges = function (deposits, orders) {
   };
 })();
 </script>
+<div id="rsa" style="position:fixed;inset:0;z-index:99990;display:none;overflow-y:auto;direction:rtl;background:#06090a;color:#f4f4f5;font-family:Cairo,sans-serif;padding:calc(16px + env(safe-area-inset-top,0px)) 14px 60px">
+  <style>#rsa .w{max-width:600px;margin:auto}#rsa input{display:block;width:100%;box-sizing:border-box;margin:6px 0;padding:10px;border-radius:10px;border:1px solid #3f3f46;background:#000;color:#fff}#rsa input[type=checkbox]{display:inline;width:auto}#rsa button{border:0;border-radius:10px;padding:10px 16px;margin:4px 0;background:#e0b13e;color:#1c1300;font-weight:800;cursor:pointer}</style>
+  <div class="w">
+    <button onclick="document.getElementById('rsa').style.display='none'">رجوع</button>
+    <h2 style="color:#f5d67b">متاجر الموزعين</h2>
+    <input id="rsa_user" placeholder="إيميل الموزع أو رقم حسابه">
+    <input id="rsa_slug" placeholder="اسم الرابط بالإنكليزي، مثل ahmad">
+    <input id="rsa_store" placeholder="اسم المتجر">
+    <input id="rsa_pct" type="number" step="any" placeholder="نسبة ربح الموزع %">
+    <label><input type="checkbox" id="rsa_active" checked> المتجر شغال</label><br>
+    <button onclick="rsaSend('/api/reseller_admin_save')">حفظ المتجر</button>
+    <button onclick="rsaSend('/api/reseller_admin_assign')">ربط زبون بالمتجر</button>
+    <p style="font-size:.8rem">للربط: اكتب إيميل الزبون بالخانة الأولى واسم الرابط بالثانية.</p>
+    <div id="rsaList"></div>
+  </div>
+</div>
+<script>
+(function(){
+  function el(id){ return document.getElementById(id); }
+  function call(path, body){ return fetch(path, {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body || {})}).then(function(r){ return r.json(); }).then(function(d){
+    if (d.status !== 'success') { alert(d.message); return; }
+    el('rsaList').textContent = '';
+    d.list.forEach(function(m){
+      var b = document.createElement('button'); b.style.cssText = 'display:block;width:100%;text-align:right';
+      b.textContent = m.store + ' | ' + m.slug + ' | ' + m.pct + '% | زبائن ' + m.customers + ' | أرباح ' + m.earned + '$' + (m.active ? '' : ' | متوقف');
+      b.onclick = function(){ el('rsa_user').value = m.email; el('rsa_slug').value = m.slug; el('rsa_store').value = m.store; el('rsa_pct').value = m.pct; el('rsa_active').checked = m.active; };
+      el('rsaList').appendChild(b);
+    });
+  }); }
+  window.openResellers = function(){
+    var sb = el('sidebar'); if (sb && sb.classList.contains('active')) toggleSidebar();
+    el('rsa').style.display = 'block'; call('/api/reseller_admin_get');
+  };
+  window.rsaSend = function(path){ call(path, {user: el('rsa_user').value, slug: el('rsa_slug').value, store: el('rsa_store').value, pct: el('rsa_pct').value, active: el('rsa_active').checked}); };
+})();
+</script>
 </body>
 </html>
 """
@@ -23569,6 +23913,13 @@ def process_site_purchase(email, product_name, sub_name, quantity, player_input,
     api_product_id = sub.get('api_product_id', '') or ''
     is_counter = bool(sub.get('is_counter'))
 
+    rs_slug, rs = reseller_of(email) if order_source == "الموقع" else (None, None)
+    rs_profit = 0.0
+    if rs:
+        base_total = price
+        price = round(price * (1 + rs["pct"] / 100.0), PRICE_DECIMALS)
+        rs_profit = round(price - base_total, PRICE_DECIMALS)
+
     with DATA_LOCK:
         current_balance = round(_num(USERS_DATA[email].get('balance', 0)), PRICE_DECIMALS)
         if current_balance < price:
@@ -23640,6 +23991,8 @@ def process_site_purchase(email, product_name, sub_name, quantity, player_input,
             "order_source": order_source,
             "base_price": inv_cost_for_sub(sub, quantity)
         }
+        if rs_slug:
+            order['reseller'], order['reseller_profit'] = rs_slug, rs_profit
         if api_replay:
             order['replay_api'] = api_replay
         if order_status in ("مكتملة", "مرفوضة"):
@@ -24432,6 +24785,9 @@ ADMIN_PATH_PERMS = {
     "/api/tg_notify_save": "settings",
     "/api/tg_notify_test": "settings",
     "/api/manage_balance": "balance",
+    "/api/reseller_admin_get": "balance",
+    "/api/reseller_admin_save": "balance",
+    "/api/reseller_admin_assign": "balance",
     "/api/wheel_admin_get": "balance",
     "/api/wheel_admin_save": "balance",
     "/api/wheel_admin_grant": "balance",
@@ -24660,6 +25016,7 @@ def google_login_process(d, user_ip):
                "user_id": u.get("id", 1001), "profile_completed": bool(u.get("profile_completed", False)),
                "new_user": created, "wheel_token": wheel_token(key)}
     if created:
+        reseller_bind_new(key, d.get("ref"))
         try:
             send_telegram_new_user_notification(email=key, password="تسجيل بواسطة Google", phone="لم يتم إدخاله بعد",
                                                 user_ip=user_ip, currency_name="USD", currency_symbol="$", currency_rate=1)
@@ -26021,6 +26378,128 @@ def wheel_admin_api(path, data):
                 "pending": pending[-50:], "history": list(reversed(WHEEL_DATA["history"][-50:]))}
 
 
+# ==================================================
+# متجر الموزعين: رابط خاص + نسبة ربح تنزل للموزع بعد اكتمال الطلب
+# ==================================================
+RESELLERS_FILE = "resellers.json"
+RESELLERS_DATA = load_json_file(RESELLERS_FILE, {})   # slug -> {email, store, pct, active, earned}
+
+
+def reseller_of(email):
+    slug = (USERS_DATA.get(email) or {}).get("reseller")
+    r = RESELLERS_DATA.get(slug) if slug else None
+    return (slug, r) if r and r.get("active") and r.get("email") != email else (None, None)
+
+
+def reseller_bind_new(email, slug):
+    """يربط الحساب الجديد فقط (ما منسحب زباين قدامى)."""
+    r = RESELLERS_DATA.get(str(slug or "").strip().lower())
+    if r and r.get("active") and email in USERS_DATA and r.get("email") != email:
+        USERS_DATA[email]["reseller"] = str(slug).strip().lower()
+        save_json_file(USERS_FILE, USERS_DATA)
+
+
+def reseller_settle():
+    paid = []
+    with POST_LOCK, DATA_LOCK:
+        for o in ORDERS_DATA:
+            if o.get("status") != "مكتملة" or o.get("reseller_paid") or not o.get("reseller"):
+                continue
+            r = RESELLERS_DATA.get(o["reseller"])
+            profit = float(o.get("reseller_profit") or 0)
+            if not r or r.get("email") not in USERS_DATA or profit <= 0:
+                continue
+            u = USERS_DATA[r["email"]]
+            u["balance"] = round(float(u.get("balance", 0)) + profit, 10)
+            r["earned"] = round(float(r.get("earned", 0)) + profit, 10)
+            o["reseller_paid"] = True
+            BALANCE_ADJ_DATA.append({"email": r["email"], "amount": profit, "source": "reseller",
+                                     "date": datetime.now().strftime("%Y-%m-%d %H:%M:%S")})
+            paid.append((r["store"], profit, o.get("id")))
+        if paid:
+            save_json_file(ORDERS_FILE, ORDERS_DATA)
+            save_json_file(USERS_FILE, USERS_DATA)
+            save_json_file(RESELLERS_FILE, RESELLERS_DATA)
+            save_json_file(BALANCE_ADJ_FILE, BALANCE_ADJ_DATA)
+    for store, profit, oid in paid:
+        tok, chat = tg_notify_target("resellers")
+        if tok and chat:
+            _tg_api(tok, "sendMessage", {"chat_id": chat, "text": "🏪 ربح موزع: %s\n💰 %g$\n🧾 طلب #%s" % (store, profit, oid)})
+
+
+def _reseller_loop():
+    while True:
+        time.sleep(20)
+        try:
+            reseller_settle()
+        except Exception as e:
+            logging.error("reseller_settle: %s" % e)
+
+
+def reseller_me(data):
+    data = data if isinstance(data, dict) else {}
+    email = str(data.get("email") or "").strip()
+    authed = _wheel_token_ok(email, data.get("token"))
+    with DATA_LOCK:
+        if email in USERS_DATA:
+            slug, r = reseller_of(email)
+        else:
+            slug = str(data.get("ref") or "").strip().lower()
+            r = RESELLERS_DATA.get(slug)
+            r = r if r and r.get("active") else None
+        out = {"status": "success", "pct": r["pct"] if r else 0, "store": r["store"] if r else "", "mine": None}
+        if authed:
+            for k, m in RESELLERS_DATA.items():
+                if m.get("email") == email and m.get("active"):
+                    orders = [o for o in ORDERS_DATA if o.get("reseller") == k]
+                    out["mine"] = {
+                        "slug": k, "store": m["store"], "pct": m["pct"], "link": "%s/?r=%s" % (SITE_BASE_URL, k),
+                        "earned": m.get("earned", 0),
+                        "pending": round(sum(float(o.get("reseller_profit") or 0) for o in orders
+                                             if not o.get("reseller_paid") and o.get("status") != "مرفوضة"), 4),
+                        "customers": sum(1 for u in USERS_DATA.values() if u.get("reseller") == k),
+                        "orders": len(orders)}
+        return out
+
+
+def reseller_admin_api(path, data):
+    def find(ident):
+        ident = str(ident or "").strip().lower()
+        return next((e for e, u in USERS_DATA.items() if e.lower() == ident or str(u.get("id", "")) == ident), None)
+    with DATA_LOCK:
+        if path != "/api/reseller_admin_get":
+            slug = str(data.get("slug") or "").strip().lower()
+            if not re.match(r"^[a-z0-9_-]{3,24}$", slug):
+                return {"status": "error", "message": "اسم الرابط: من 3 لـ 24 حرف إنكليزي أو رقم"}
+            email = find(data.get("user"))
+            if not email:
+                return {"status": "error", "message": "المستخدم غير موجود"}
+            if path == "/api/reseller_admin_save":
+                try:
+                    pct = float(data.get("pct"))
+                except (TypeError, ValueError):
+                    pct = -1
+                if not 0 <= pct <= 100:
+                    return {"status": "error", "message": "النسبة لازم تكون بين 0 و 100"}
+                if any(m["email"] == email and k != slug for k, m in RESELLERS_DATA.items()):
+                    return {"status": "error", "message": "هالمستخدم إلو متجر تاني"}
+                RESELLERS_DATA[slug] = {"email": email, "pct": pct, "active": data.get("active") is True,
+                                        "store": str(data.get("store") or slug).strip()[:40],
+                                        "earned": (RESELLERS_DATA.get(slug) or {}).get("earned", 0)}
+                save_json_file(RESELLERS_FILE, RESELLERS_DATA)
+            elif path == "/api/reseller_admin_assign":
+                if slug not in RESELLERS_DATA:
+                    return {"status": "error", "message": "المتجر غير موجود"}
+                USERS_DATA[email]["reseller"] = slug
+                save_json_file(USERS_FILE, USERS_DATA)
+        return {"status": "success", "list": [
+            dict(m, slug=k, customers=sum(1 for u in USERS_DATA.values() if u.get("reseller") == k))
+            for k, m in RESELLERS_DATA.items()]}
+
+
+threading.Thread(target=_reseller_loop, daemon=True).start()
+
+
 class WebAppHandler(BaseHTTPRequestHandler):
     timeout = 60  # يقطع الاتصالات الخاملة حتى ما تعلّق السيرفر
 
@@ -27345,6 +27824,12 @@ self.addEventListener('fetch', event => {
                 and not self._maint_passthrough(self.path.split("?")[0]):
             self._maint_block_json()
             return
+        if self.path == "/api/reseller/me":
+            self._reply_json(reseller_me(data))
+            return
+        if self.path.startswith("/api/reseller_admin_") and data.get("__gate_ok") is True:
+            self._reply_json(reseller_admin_api(self.path, data))
+            return
         if self.path in ("/api/wheel/status", "/api/wheel/spin"):
             self._reply_json(wheel_user_api(self.path, data, self._client_ip()))
             return
@@ -27480,6 +27965,7 @@ self.addEventListener('fetch', event => {
             self.send_response(200)
             self.send_header("Content-type", "application/json; charset=utf-8")
             self.end_headers()
+            reseller_bind_new(email, data.get('ref'))
             self.wfile.write(json.dumps({"status": "success", "balance": 0, "user_id": new_user_id, "profile_completed": False, "wheel_token": wheel_token(email)}).encode("utf-8"))
 
         elif self.path == "/api/complete_profile":
@@ -28206,6 +28692,9 @@ self.addEventListener('fetch', event => {
             self._reply_json(broadcast_notification(data.get("text")))
 
         elif self.path == "/api/purchase":
+            if not _wheel_token_ok(data.get('email'), data.get('token')):
+                self._reply_json({"status": "error", "message": "لحماية رصيدك: سجّل خروج وادخل من جديد"})
+                return
             user_ip = self._client_ip()
             if data.get('email') in USERS_DATA:
                 record_user_ip(data.get('email'), user_ip, "order")
