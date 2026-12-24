@@ -3284,10 +3284,10 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             transition: opacity 0.4s ease, visibility 0.4s ease;
         }
         #splashScreen.hidden { opacity: 0; visibility: hidden; pointer-events: none; }
-        .splash-loader { position: relative; width: 56px; height: 56px; flex-shrink: 0; }
-        .splash-logo { position: absolute; inset: 0; width: 56px; height: 56px; object-fit: cover; border-radius: 0; }
-        .splash-dots { position: absolute; left: 3px; top: -64px; width: 50px; height: 50px; animation: spin 1.2s linear infinite; }
-        .splash-dots span { position: absolute; top: 20px; width: 10px; height: 10px; background: #0f7a35; transform: rotate(45deg); }
+        .splash-loader { position: relative; width: 90px; height: 90px; flex-shrink: 0; }
+        .splash-logo { position: absolute; inset: 0; width: 90px; height: 90px; object-fit: cover; border-radius: 0; }
+        .splash-dots { position: absolute; left: 10px; top: -86px; width: 70px; height: 70px; animation: spin 1.2s linear infinite; }
+        .splash-dots span { position: absolute; top: 27px; width: 16px; height: 16px; background: #0f7a35; transform: rotate(45deg); }
         .splash-dots span:first-child { left: 0; }
         .splash-dots span:last-child { right: 0; }
         @media (prefers-reduced-motion: reduce) { .splash-dots { animation-duration: 2.4s; } }
