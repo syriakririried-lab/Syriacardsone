@@ -1274,13 +1274,13 @@ def broadcast_notification(text):
 # ===== المساعد الذكي لدردشة الدعم =====
 AI_API_KEY = os.environ.get("GEMINI_API_KEY", "")   # حط المفتاح بمتغيرات البيئة، مو بالكود
 AI_MODEL = os.environ.get("AI_MODEL", "gemini-3.1-flash-lite")  # سريع وإله باقة مجانية
-AI_PAUSE_AFTER_ADMIN = 10 * 60   # إذا الأدمن رد، المساعد بيسكت هالمدة بهي المحادثة (ثواني)
+AI_PAUSE_AFTER_ADMIN = 0        # المساعد بيرد على كل رسالة جديدة من الزبون، حتى لو الأدمن رد قبلها
 AI_DAILY_LIMIT = 1000            # سقف ردود باليوم حتى ما تنصدم بالفاتورة
 AI_SYSTEM = (
     "أنت المساعد الذكي لمتجر SYRIA CARD ONE. جاوب على أي سؤال بيسأله المستخدم، "
     "بنفس لغته ولهجته، بشكل مختصر وواضح وبدون تنسيق Markdown. "
     "ما عندك وصول للحسابات أو الطلبات أو الأرصدة: لا تأكد أبداً إنو دفعة وصلت أو طلب تنفذ "
-    "أو رصيد انضاف أو انرد، ولا تخترع أسعار أو عروض: خدها بس من معلومات الموقع المرفقة، وإذا المعلومة مو موجودة قول هيك. بهي الحالات قول للزبون إنو الأدمن رح يراجعها ويرد عليه هون."
+    "أو رصيد انضاف أو انرد، ولا تخترع أسعار أو عروض: خدها بس من معلومات الموقع المرفقة، وإذا المعلومة مو موجودة قول هيك. إذا الزبون سأل عن آخر الأخبار أو المستجدات أو الإعلانات بأي صيغة، رد بس بهالكلمة: [[NEWS]] بهي الحالات قول للزبون إنو الأدمن رح يراجعها ويرد عليه هون."
 )
 _AI_BUSY = set()
 _AI_USAGE = {"day": "", "count": 0}
@@ -1421,6 +1421,49 @@ def _ai_notify_admin(email, question, answer):
     if not ok:
         logging.error("ai notify failed")
 
+# ===== آخر أخبار المتجر من قناة تلغرام =====
+NEWS_CHANNEL = "SyriaCardbotS"
+_NEWS_CACHE = {"t": 0, "post": None}
+_NEWS_RE = re.compile(r"(?<!\w)[وب]?(?:ال)?(?:اخبار(?:كم)?|خبر|news)(?!\w)"
+                      r"|شو (?:في )?(?:ال)?جديد|(?<!\w)اخر (?:اعلان|منشور|تحديث|التحديثات|العروض)")
+
+def _news_parse(page):
+    """بترجع آخر منشور بصفحة القناة العامة: (النص، رابط الصورة) أو None."""
+    for block in reversed(page.split("tgme_widget_message_wrap")[1:]):
+        if "service_message" in block:
+            continue
+        m = re.search(r'<div class="tgme_widget_message_text js-message_text[^"]*"[^>]*>(.*?)</div>', block, re.S)
+        text = ""
+        if m:
+            text = re.sub(r"<br\s*/?>", "\n", m.group(1))
+            text = html_lib.unescape(re.sub(r"<[^>]+>", "", text)).strip()
+        img = re.search(r"tgme_widget_message_photo_wrap[^>]*?background-image:url\('([^']+)'\)", block)
+        img = img.group(1) if img else ""
+        if text or img:
+            return text, img
+    return None
+
+def _news_latest():
+    if _NEWS_CACHE["post"] and time.time() - _NEWS_CACHE["t"] < 60:
+        return _NEWS_CACHE["post"]
+    try:
+        req = urllib.request.Request("https://t.me/s/" + NEWS_CHANNEL, headers={"User-Agent": "Mozilla/5.0"})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            post = _news_parse(r.read().decode("utf-8", "replace"))
+        if post:
+            _NEWS_CACHE.update(t=time.time(), post=post)
+    except Exception as e:
+        logging.error("news channel: %s" % e)
+    return _NEWS_CACHE["post"]
+
+def _news_reply():
+    link = "https://t.me/" + NEWS_CHANNEL
+    post = _news_latest()
+    if not post:
+        return "ما قدرت جيب آخر الأخبار هلق، فيك تشوفها بقناتنا:\n" + link, ""
+    text, img = post
+    return "📢 آخر خبر من قناتنا:\n\n%s\n\n%s" % (text[:1500], link), img
+
 def _ai_reply_worker(cid):
     try:
         while True:
@@ -1430,8 +1473,15 @@ def _ai_reply_worker(cid):
                     _AI_BUSY.discard(cid)
                     return
                 msgs, email = list(c["msgs"]), c.get("email", "")
+            img = ""
             try:
-                answer = _ai_ask(msgs)
+                # سؤال واضح عن الأخبار: منرد من القناة مباشرة، وإلا المساعد بيقرر
+                if _NEWS_RE.search(_ai_norm(msgs[-1].get("text", ""))):
+                    answer = "[[NEWS]]"
+                else:
+                    answer = _ai_ask(msgs)
+                if "[[NEWS]]" in answer:
+                    answer, img = _news_reply()
             except Exception as e:
                 _ai_report_problem(_ai_error_text(e))
                 answer = ""
@@ -1449,8 +1499,11 @@ def _ai_reply_worker(cid):
                 # إذا وصلت رسالة جديدة أثناء التفكير، منعيد الجواب عليها
                 if c["msgs"][-1] != msgs[-1]:
                     continue
-                c["msgs"] = (c["msgs"] + [{"from": "admin", "bot": True, "text": "🤖 " + answer,
-                                           "t": datetime.now().strftime("%Y-%m-%d %H:%M")}])[-200:]
+                reply = {"from": "admin", "bot": True, "text": "🤖 " + answer,
+                         "t": datetime.now().strftime("%Y-%m-%d %H:%M")}
+                if img:
+                    reply["img"] = img
+                c["msgs"] = (c["msgs"] + [reply])[-200:]
                 c["unread_user"] = c.get("unread_user", 0) + 1
                 c["ts"] = time.time()
                 save_json_file(CHAT_FILE, CHAT_DATA)
