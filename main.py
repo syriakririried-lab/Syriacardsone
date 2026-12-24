@@ -1205,6 +1205,20 @@ def _chat_notify_admin(email):
     except Exception as e:
         logging.error("chat notify: %s" % type(e).__name__)
 
+def _chat_notify_user(email, text):
+    """إشعار للزبون لما يرد الأدمن: إشعار جهاز (حتى لو الموقع مسكّر) + تلغرام إذا حسابه مربوط."""
+    try:
+        send_web_push_async(email, "💬 رد جديد من الدعم", text[:150], "chat-" + uuid.uuid4().hex)
+    except Exception as e:
+        logging.error("chat push: %s" % e)
+
+    def _tg():
+        try:
+            tg_notify_user(email, "💬 رد جديد من دعم SYRIA CARD ONE:\n" + html_lib.escape(text))
+        except Exception as e:
+            logging.error("chat tg: %s" % type(e).__name__)
+    threading.Thread(target=_tg, daemon=True).start()
+
 def chat_api(path, data, ip):
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
     text = str(data.get("text") or "").strip()[:1000]
@@ -1256,6 +1270,8 @@ def chat_api(path, data, ip):
             c["msgs"] = (c["msgs"] + [{"from": "admin", "text": text, "t": now}])[-200:]
             c["unread_user"] = c.get("unread_user", 0) + 1
             c["ts"] = time.time()
+            if c.get("email"):
+                _chat_notify_user(c["email"], text)
         c["unread_admin"] = 0
         save_json_file(CHAT_FILE, CHAT_DATA)
         return {"status": "success", "messages": list(c["msgs"])}
