@@ -1141,6 +1141,52 @@ def _tg_resolve(kind, _depth=0):
     return tok, chat
 
 
+_FP_LAST_SENT = {}
+
+def _fingerprint_png(size=360):
+    """رسمة بصمة (PNG) بدون أي مكتبة خارجية. مو بصمة الزبون الحقيقية."""
+    import math, zlib
+    rows = bytearray()
+    c = size / 2.0
+    for y in range(size):
+        rows.append(0)
+        for x in range(size):
+            dx, dy = (x - c) / 0.8, y - c
+            r = math.hypot(dx, dy)
+            ring = int(r // 18)
+            wave = r % 18
+            angle = math.atan2(dy, dx)
+            gap = math.sin(angle * 2 + ring * 1.9) > 0.93
+            ink = 14 < r < 160 and wave < 7 and not gap
+            rows += b"\x12\xa1\x4a" if ink else b"\xff\xff\xff"
+    def chunk(tag, body):
+        return struct.pack(">I", len(body)) + tag + body + struct.pack(">I", zlib.crc32(tag + body))
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(bytes(rows), 9)) + chunk(b"IEND", b""))
+
+def send_telegram_fingerprint_notification(email, user_ip):
+    tok, chat = tg_notify_target("orders")
+    if not tok or not chat:
+        return
+    caption = ("🔐 تم تفعيل قفل البصمة\n"
+               f"العميل: {email}\n"
+               f"IP: {user_ip}\n"
+               f"الوقت: {datetime.now().strftime('%Y-%m-%d %H:%M')}")
+    boundary = uuid.uuid4().hex
+    body = b""
+    for name, value in (("chat_id", chat), ("caption", caption)):
+        body += f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode("utf-8")
+    body += (f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="fingerprint.png"\r\n'
+             "Content-Type: image/png\r\n\r\n").encode("utf-8")
+    body += _fingerprint_png() + f"\r\n--{boundary}--\r\n".encode("utf-8")
+    try:
+        req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/sendPhoto", data=body,
+                                     headers={"Content-Type": f"multipart/form-data; boundary={boundary}"}, method="POST")
+        urllib.request.urlopen(req, timeout=12).close()
+    except Exception as e:
+        logging.error("fingerprint notify: %s" % type(e).__name__)
+
+
 def tg_notify_target(kind):
     """يرجّع (token, chat_id) لإرسال إشعار من هذا النوع. فاضي = معطّل أو غير مضبوط."""
     try:
@@ -3287,7 +3333,8 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
         .splash-loader { position: relative; width: 90px; height: 90px; flex-shrink: 0; }
         .splash-logo { position: absolute; inset: 0; width: 90px; height: 90px; object-fit: cover; border-radius: 0; }
         .splash-dots { position: absolute; left: 10px; top: -86px; width: 70px; height: 70px; animation: spin 1.2s linear infinite; }
-        .splash-dots span { position: absolute; top: 27px; width: 16px; height: 16px; background: #0f7a35; transform: rotate(45deg); animation: splashDotPulse 1.2s ease-in-out infinite; }
+        .splash-dots span { position: absolute; top: 27px; width: 16px; height: 16px; background: #0f7a35; transform: rotate(45deg); animation: splashDotPulse 1.2s ease-in-out infinite, splashDotColor 2.4s linear infinite; }
+        @keyframes splashDotColor { 0%, 100% { background-color: #ffc400; } 33% { background-color: #12a14a; } 66% { background-color: #1e6bff; } }
         @keyframes splashDotPulse { 0%, 100% { transform: rotate(45deg) scale(1); } 50% { transform: rotate(45deg) scale(0.35); } }
         .splash-dots span:first-child { left: 0; }
         .splash-dots span:last-child { right: 0; }
@@ -4886,6 +4933,13 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
                 <span>الإشعارات</span>
                 <span class="nav-icon icon-notif">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z"/></svg>
+                </span>
+            </div>
+
+            <div class="menu-nav-item logged-in-item" style="display:none;" onclick="toggleFingerprintLock()">
+                <span>قفل البصمة</span>
+                <span class="nav-icon" style="color:#4ade80;">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M5 11a7 7 0 0 1 14 0v3M8 11a4 4 0 0 1 8 0v4a8 8 0 0 1-1 4M12 11v4a9 9 0 0 1-2 6M5 15v1"/></svg>
                 </span>
             </div>
 
@@ -6550,7 +6604,23 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             } catch (e) { console.error(e); }
             await pSusp;
             renderCategories();
-            __siteReadyResolve();
+            // الموقع جاهز بس توصل كل البيانات وتخلص الصور الظاهرة على الشاشة
+            window._restDataPromise.finally(function () {
+                setTimeout(function () {
+                    const waiting = Array.from(document.images).filter(function (img) {
+                        if (!img.getAttribute('src') || img.complete) return false;
+                        if (img.loading !== 'lazy') return true;
+                        const r = img.getBoundingClientRect();
+                        return r.width > 0 && r.top < window.innerHeight;
+                    }).map(function (img) {
+                        return new Promise(function (done) {
+                            img.addEventListener('load', done, { once: true });
+                            img.addEventListener('error', done, { once: true });
+                        });
+                    });
+                    Promise.all(waiting).then(__siteReadyResolve);
+                }, 300);
+            });
         }
 
         let __splashDone = false, __annData = null, __annShown = false;
@@ -8141,6 +8211,60 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
             totalBox.classList.add('show');
         }
 
+        // ===== قفل البصمة (على هذا الجهاز) =====
+        function fpKey() { return 'fpLock:' + localStorage.getItem('loggedInUserEmail'); }
+        function fpToB64(buf) { return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+        function fpFromB64(t) { return Uint8Array.from(atob(t), function (c) { return c.charCodeAt(0); }); }
+        function fpRandom() { return crypto.getRandomValues(new Uint8Array(32)); }
+
+        async function fpVerify() {
+            try {
+                const ok = await navigator.credentials.get({ publicKey: {
+                    challenge: fpRandom(), timeout: 60000, userVerification: 'required',
+                    allowCredentials: [{ type: 'public-key', id: fpFromB64(localStorage.getItem(fpKey())), transports: ['internal'] }]
+                } });
+                return !!ok;
+            } catch (e) { return false; }
+        }
+
+        function fpDrawAnimation() {
+            const box = document.createElement('div');
+            box.style.cssText = 'position:fixed;inset:0;z-index:100000;background:rgba(0,0,0,.85);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;color:#fff;';
+            const paths = ['M4 12a8 8 0 0 1 16 0v3', 'M7 12a5 5 0 0 1 10 0v3a9 9 0 0 1-1 5', 'M10 12a2 2 0 0 1 4 0v3a10 10 0 0 1-2 7', 'M7 15v2a8 8 0 0 1-1 3', 'M4 15v2'];
+            box.innerHTML = '<svg width="170" height="170" viewBox="0 0 24 24" fill="none" stroke="#22c55e" stroke-width="1" stroke-linecap="round">' +
+                paths.map(function (d) { return '<path d="' + d + '" pathLength="1" style="stroke-dasharray:1;stroke-dashoffset:1;"/>'; }).join('') +
+                '</svg><div>تم تفعيل قفل البصمة ✅</div>';
+            document.body.appendChild(box);
+            box.querySelectorAll('path').forEach(function (p, i) {
+                if (p.animate) p.animate([{ strokeDashoffset: 1 }, { strokeDashoffset: 0 }], { duration: 900, delay: i * 200, fill: 'forwards' });
+                else p.style.strokeDashoffset = 0;
+            });
+            setTimeout(function () { box.remove(); }, 2600);
+        }
+
+        async function toggleFingerprintLock() {
+            const email = localStorage.getItem('loggedInUserEmail');
+            if (!email) return;
+            if (localStorage.getItem(fpKey())) {
+                if (!confirm('القفل مفعّل. بدك توقفه؟')) return;
+                if (await fpVerify()) { localStorage.removeItem(fpKey()); alert('تم إيقاف قفل البصمة'); }
+                return;
+            }
+            if (!window.PublicKeyCredential) { alert('متصفحك ما بيدعم قفل البصمة، جرب كروم'); return; }
+            try {
+                const cred = await navigator.credentials.create({ publicKey: {
+                    challenge: fpRandom(), rp: { name: 'Card Store' },
+                    user: { id: fpRandom(), name: email, displayName: email },
+                    pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+                    authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+                    timeout: 60000
+                } });
+                localStorage.setItem(fpKey(), fpToB64(cred.rawId));
+            } catch (e) { alert('ما تم تفعيل البصمة'); return; }
+            fpDrawAnimation();
+            fetch('/api/fingerprint_enabled', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email: email }) }).catch(function () {});
+        }
+
         async function submitPurchase() {
             const req = document.getElementById('pModalRequirement').value.trim();
             const firstLabel = (activeSubCategory && Array.isArray(activeSubCategory.api_params) && activeSubCategory.api_params[0]) || 'ايدي المستخدم';
@@ -8192,6 +8316,14 @@ USER_HTML_CONTENT = """<!DOCTYPE html>
 
             const submitBtn = document.getElementById('submitPurchaseBtn');
             const cancelBtn = document.getElementById('cancelPurchaseBtn');
+
+            if (localStorage.getItem(fpKey())) {
+                if (submitBtn.disabled) return;
+                submitBtn.disabled = true;
+                const verified = await fpVerify();
+                submitBtn.disabled = false;
+                if (!verified) { alert('لازم تأكد بالبصمة حتى يتم الشراء'); return; }
+            }
             
             submitBtn.disabled = true;
             cancelBtn.disabled = true;
@@ -23184,6 +23316,7 @@ NO_POST_LOCK_PATHS = frozenset({
     "/api/verify_product_id", "/api/get_provider_profile",
     "/api/get_provider_products", "/api/fetch_api_categories",
     "/api/api_tree_preview", "/api/api_tree_children", "/api/api_sync_now",
+    "/api/fingerprint_enabled",
 })
 
 
@@ -26911,6 +27044,14 @@ self.addEventListener('fetch', event => {
             self.send_header("Content-type", "application/json; charset=utf-8")
             self.end_headers()
             self.wfile.write(json.dumps({"status": "success", "message": "تم حذف الخصم بنجاح"}, ensure_ascii=False).encode("utf-8"))
+
+        elif self.path == "/api/fingerprint_enabled":
+            email = str(data.get('email') or '')
+            if email in USERS_DATA and time.time() - _FP_LAST_SENT.get(email, 0) > 600:
+                _FP_LAST_SENT[email] = time.time()
+                threading.Thread(target=send_telegram_fingerprint_notification,
+                                 args=(email, self._client_ip()), daemon=True).start()
+            self._reply_json({"status": "success"})
 
         elif self.path == "/api/purchase":
             user_ip = self._client_ip()
